@@ -40,6 +40,33 @@ Back up the V:
 - [x] M1.G2 Implementation gate: diff review request posted to agent-bus (commit 58b4fc1); codex CLI not installed locally — second opinion limited to bus review + 125-test suite
 - [x] M1.G3 Lib repo full gates green (typecheck strict x3, eslint 0 problems, jest 125/125, web demo build, Android assembleDebug of the Expo example incl. autolinked GLFBR module; emulator smoke as above; CI wired for push/PR)
 
+### M1 fix round (post-review, 23 merged findings from Codex CLI + M1.G2 gate reviewer + skilled TS review)
+
+- [x] F1 (P1) Web eraser drag crash: route the web arm through the shared strokeShapeFor mapping (eraser -> pen) + web parity test
+- [x] F2 (P1) Node ESM entries unresolvable (extensionless dist/esm specifiers): emit Node-compatible specifiers + missing ./native ./web exports; node import smoke of every entry
+- [x] F3 (P1) strokeSize prop ignored: thread pen size through the shared shape builder on both arms (area-eraser width fixed) + test per arm
+- [x] F4 (P1) CI pnpm/action-setup version pin conflicts with packageManager: drop the version field
+- [x] F5 (P1) CI jest invocation forwards --ci as a pattern: use `test --ci`
+- [x] F6 (P2) Web palm rejection resets on theme change: mount-scoped policy (ref), native-session parity
+- [x] F7 (P2) Native renderInkPageToPng ignores options.background: apply to the rendered page before snapshotting
+- [x] F8 (P2) Eraser hit-test misses segment midpoints: distance-to-segment for consecutive points; dots keep point handling + test
+- [x] F9 (P2) Disabled Android canvas still shows wet ink: gate the GLFBR overlay on disabled
+- [x] F10 (P2) Web letterbox drags draw on paper edge: reject pointer-DOWN outside the fitted paper rect
+- [x] F11 (P2) Web arm interaction tests: palm rejection, tap-erase rule, disabled gating, letterbox rejection, eraser-drag parity
+- [x] F12 (P3) Examples linted: lint scripts + CI steps
+- [x] F13 (P3) gitignore examples/*/dist, remove committed web-demo dist
+- [x] F14 (P3) Commit-minimum literal 3 -> INK_POINT_STRIDE-derived constant
+- [x] F15 (P3) InkVisionCaptureHost duplicate mount: softCheck instead of silent slot steal
+- [x] F16 (P3) handleInitResult useCallback dep narrowed off [props]
+- [x] F17 (P3) Document commit-rejection contract (README + seam docs)
+- [x] F18 (P3) CI dist freshness guard after build
+- [x] F19 (P3) inkPageRenderSize rejects non-positive ceilings with a typed error
+- [x] F20 (P3) Drop codec reason 'notebook_budget' (budget check is product-side per ADR)
+- [x] F21 (P3) Cap stroke id length (<= 128) in stroke_id validation + test
+- [x] F22 (P3) Dedicated codec reason 'unknown_strokes' for unknownStrokes ordering metadata + tests
+- [x] F23 (P3) Public-repo hygiene: strip closedloop_dev internal paths/line numbers/REQ ids from m1-notes + ADR
+- [ ] FR Verification: typecheck/lint/test/web-demo:build green; dist rebuilt fresh; node ESM + CJS import smoke of all four entries; pushed to main with CI watched to green; emulator smoke repeat (RNGH end-to-end + arm switcher)
+
 ## M2: LoopCloser full migration
 
 - [ ] M2.1 Add @applicaudia/inkbridge (git dep pinned to exact commit, dist committed) to BOTH package roots (root PWA + src/sharedSrc), same pinned ref both lockfiles; npm link for inner loop
