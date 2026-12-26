@@ -65,3 +65,22 @@ Fix-round verification: tsc strict green, eslint green (lib + examples now
 linted), jest 162/162 (8 suites, +37 tests incl. the new jsdom web
 interaction suite), web-demo build green, fresh dist committed with a
 Node ESM/CJS import smoke of every entry, and a CI dist-freshness guard.
+
+## Emulator smoke repeat (M1 fix round, pixel_5_arm64 API 36, 2026-12-26)
+
+- Fresh install of the same debug APK + Metro bundle (906 modules), boot clean.
+- RNGH arm (pinned via the captureArm switcher): a deliberate stroke commits
+  END-TO-END — visible on the capture canvas AND replayed by InkView from
+  the committed pageData.
+- Arm switcher: auto -> rngh -> glfbr all took effect (active-pill state
+  observed on each switch); committed strokes survive every switch.
+- GLFBR arm: five synthetic-input swipes committed early in the boot (while
+  the arm readout showed captureArm=auto -> glfbr), but a later deliberate
+  GLFBR swipe did not commit — the delivery is flaky on the emulator and
+  consistent with the recorded M1.G3 limitation above. GLFBR stroke-end
+  device verification stays the recorded M3 owner-device gate; nothing in
+  this round claims it.
+- One system-process ANR occurred under heavy host load (CI watch + Metro +
+  emulator concurrently on one machine); the app recovered and was fully
+  responsive afterwards (the RNGH end-to-end proof ran after recovery).
+  Not attributed to the app.
