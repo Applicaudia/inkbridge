@@ -25,17 +25,16 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import {
   AREA_ERASER_TOOL,
-  INK_DEFAULT_COLOR,
   INK_PAGE_HEIGHT,
   INK_PAGE_WIDTH,
+  INK_POINT_STRIDE,
   TAP_MAX_MOVEMENT_PX,
-  activeStrokeShape,
   generateStrokeId,
   quantizePointerPressure,
   type InkStroke,
 } from '../core/model';
 import { strokeToRender } from '../core/strokeGeometry';
-import { createPalmRejectionPolicy, PEN_POINTER_TYPE } from '../core/palmRejection';
+import { createPalmRejectionPolicy, PEN_POINTER_TYPE, type PalmRejectionPolicy } from '../core/palmRejection';
 import type {
   InkCanvasProps,
   InkViewProps,
@@ -49,11 +48,16 @@ import {
   InkRenderError,
   inkPageRenderSize,
   resolveInkTheme,
+  strokeShapeFor,
   type RenderInkPageToPng,
 } from '../core/seam';
 
-/** Letterbox margin around the canonical page inside the capture box (CSS px). */
-const PAGE_MARGIN_PX = 16;
+/**
+ * Letterbox margin around the canonical page inside the capture box (CSS
+ * px). Exported for the interaction tests (tests import shared constants,
+ * native-arm parity).
+ */
+export const PAGE_MARGIN_PX = 16;
 
 /** Visual paper-sheet border width (CSS px) delineating the A4 drawable area. */
 const PAPER_BORDER_WIDTH_PX = 1;
@@ -281,6 +285,18 @@ export function InkCanvas(props: InkCanvasProps) {
   // finger-drawing toggle only after a real pen pointer).
   const penSeenRef = useRef(false);
 
+  // The palm policy is created once per MOUNTED SESSION and survives theme
+  // re-mounts of the DOM effect below: pen-seen is session state, so a theme
+  // switch after a pen was seen must not re-arm touch drawing (native
+  // session parity). The DOM effect lazily takes the ref instance; a FULL
+  // component unmount clears it (own effect, never the theme effect's
+  // cleanup — that would reset the session on every theme change), so a
+  // remount re-arms an empty session.
+  const palmPolicyRef = useRef<PalmRejectionPolicy | null>(null);
+  useEffect(() => () => {
+    palmPolicyRef.current = null;
+  }, []);
+
   const surfacesRef = useRef<{
     committed: HTMLCanvasElement;
     live: HTMLCanvasElement;
@@ -326,7 +342,12 @@ export function InkCanvas(props: InkCanvasProps) {
     host.appendChild(committed);
     host.appendChild(live);
 
-    const palmPolicy = createPalmRejectionPolicy(palmOptionsRef.current);
+    // Mount-scoped palm policy (see the ref above): created once per
+    // mounted session, not per theme change.
+    if (palmPolicyRef.current === null) {
+      palmPolicyRef.current = createPalmRejectionPolicy(palmOptionsRef.current);
+    }
+    const palmPolicy = palmPolicyRef.current;
 
     // Live-stroke session state: one stroke at a time; a second contact while
     // drawing (potential palm) never steals the active pen gesture.
@@ -371,6 +392,19 @@ export function InkCanvas(props: InkCanvasProps) {
     const observer = new ResizeObserver(resizeSurfaces);
     observer.observe(host);
 
+    // Raw (unclamped) page-space position of a client point. Used by the
+    // pointer-DOWN drawable-area gate; in-stroke moves take the clamped
+    // toPagePoint instead.
+    const toRawPagePoint = (clientX: number, clientY: number): { x: number; y: number } | null => {
+      const surfaces = surfacesRef.current;
+      if (!surfaces) return null;
+      const rect = live.getBoundingClientRect();
+      return {
+        x: (clientX - rect.left - surfaces.transform.offsetX) / surfaces.transform.scale,
+        y: (clientY - rect.top - surfaces.transform.offsetY) / surfaces.transform.scale,
+      };
+    };
+
     const toPagePoint = (clientX: number, clientY: number): { x: number; y: number } | null => {
       const surfaces = surfacesRef.current;
       if (!surfaces) return null;
@@ -389,13 +423,13 @@ export function InkCanvas(props: InkCanvasProps) {
       const surfaces = surfacesRef.current;
       const ctx = surfaces ? applyPageTransform(surfaces.live, surfaces.transform) : null;
       if (!surfaces || !ctx) return;
-      // Live style follows the active tool: the area eraser previews its
-      // square brush; pen keeps the round polyline.
-      const liveShape = activeStrokeShape(
-        propsRef.current.tool ?? 'pen',
-        propsRef.current.color ?? INK_DEFAULT_COLOR,
-        resolvedTheme.pageBackground,
-      );
+      // Live style follows the active tool through the SHARED stroke-shape
+      // SSOT (the seam's strokeShapeFor, the same mapping the native arm
+      // consumes): the area eraser previews its square brush; the whole
+      // -stroke eraser previews pen ink for drags (its tap case resolves to
+      // an erase at commit); pen keeps the round polyline and the
+      // configured strokeSize.
+      const liveShape = strokeShapeFor(propsRef.current, resolvedTheme.pageBackground);
       const squareBrush = liveShape.tool === AREA_ERASER_TOOL;
       ctx.strokeStyle = liveShape.color;
       ctx.lineWidth = liveShape.size;
@@ -415,6 +449,20 @@ export function InkCanvas(props: InkCanvasProps) {
       if (event.pointerType === PEN_POINTER_TYPE && !penSeenRef.current) {
         penSeenRef.current = true;
         propsRef.current.onPenSeen?.();
+      }
+      // Drawable-area gate (native parity: the RNGH arm's gesture box IS the
+      // fitted page rect, so downs outside it never start a stroke). A
+      // pointer-DOWN outside the fitted paper rect is rejected outright;
+      // in-stroke moves still clamp to the page edge.
+      const rawPage = toRawPagePoint(event.clientX, event.clientY);
+      if (
+        rawPage === null
+        || rawPage.x < 0
+        || rawPage.x > INK_PAGE_WIDTH
+        || rawPage.y < 0
+        || rawPage.y > INK_PAGE_HEIGHT
+      ) {
+        return;
       }
       const page = toPagePoint(event.clientX, event.clientY);
       if (!page) return;
@@ -453,7 +501,8 @@ export function InkCanvas(props: InkCanvasProps) {
       strokePoints = [];
       const gestureStart = gestureStartClient;
       gestureStartClient = null;
-      if (!commitGesture || points.length < 3) return;
+      // Tap-dot minimum: at least one full (x, y, pressure) triplet.
+      if (!commitGesture || points.length < INK_POINT_STRIDE) return;
 
       const { onDeleteStrokeAt, onStrokeCommit, tool } = propsRef.current;
       const tapPage = toPagePoint(event.clientX, event.clientY);
@@ -473,15 +522,12 @@ export function InkCanvas(props: InkCanvasProps) {
         return;
       }
 
-      // Active tool decides the committed stroke's shape (the shared
-      // activeStrokeShape is the same SSOT the native arm consumes). The
-      // eraser color follows the injected theme's page background, never a
-      // white literal.
-      const commitShape = activeStrokeShape(
-        tool ?? 'pen',
-        propsRef.current.color ?? INK_DEFAULT_COLOR,
-        resolvedTheme.pageBackground,
-      );
+      // Active tool decides the committed stroke's shape through the shared
+      // strokeShapeFor SSOT (same mapping the native arm consumes; the
+      // eraser maps to pen ink for drags). The eraser color follows the
+      // injected theme's page background, never a white literal, and the
+      // pen width follows the strokeSize prop.
+      const commitShape = strokeShapeFor(propsRef.current, resolvedTheme.pageBackground);
       const stroke: InkStroke = {
         id: generateStrokeId(),
         ...commitShape,
