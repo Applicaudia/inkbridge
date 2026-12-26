@@ -21,25 +21,25 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: lint
-        run: pnpm --filter @applicaudia/inkbridge lint
+        run: pnpm lint
       - name: typecheck (strict)
-        run: pnpm --filter @applicaudia/inkbridge typecheck
+        run: pnpm typecheck
       - name: build dist
-        run: pnpm --filter @applicaudia/inkbridge build
+        run: pnpm build
       # --ci is a jest flag and must reach the script directly: the former
       # `test -- --ci` forwarded it as a positional test-name pattern and
       # the job failed with "No tests found".
       - name: test
-        run: pnpm --filter @applicaudia/inkbridge test --ci
+        run: pnpm test --ci
       - name: node entry smoke (ESM import + CJS require)
-        run: pnpm --filter @applicaudia/inkbridge smoke:node
+        run: pnpm smoke:node
       # Committed dist is an install contract until M3: a stale or missing
       # dist (not byte-identical to a fresh build) fails CI.
       - name: dist freshness (committed dist must match a fresh build)
         run: |
-          if [ -n "$(git status --porcelain packages/inkbridge/dist)" ]; then
+          if [ -n "$(git status --porcelain dist)" ]; then
             echo "committed dist is stale or incomplete:"
-            git status --porcelain packages/inkbridge/dist
+            git status --porcelain dist
             exit 1
           fi
 

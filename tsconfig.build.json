@@ -1,11 +1,11 @@
 {
-  "extends": "../../tsconfig.base.json",
+  "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "noEmit": false,
     "declaration": true,
-    "module": "ES2020",
+    "module": "CommonJS",
     "moduleResolution": "Node10",
-    "outDir": "dist/esm",
+    "outDir": "dist",
     "rootDir": "src",
     "types": ["node"]
   },

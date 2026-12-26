@@ -7,13 +7,59 @@ settings:
 importers:
 
   .:
+    dependencies:
+      perfect-freehand:
+        specifier: ^1.2.2
+        version: 1.2.3
     devDependencies:
+      '@jest/globals':
+        specifier: ^29.7.0
+        version: 29.7.0
+      '@types/jest':
+        specifier: ^29.5.14
+        version: 29.5.14
+      '@types/node':
+        specifier: ^26.6.12
+        version: 26.6.12
+      '@types/react':
+        specifier: ~19.1.0
+        version: 19.1.17
+      '@types/react-test-renderer':
+        specifier: ^19.1.0
+        version: 19.3.1
       eslint:
         specifier: ^9.17.0
         version: 9.39.5
       eslint-plugin-react-hooks:
         specifier: ^5.1.0
         version: 5.2.0(eslint@9.39.5)
+      jest:
+        specifier: ^29.7.0
+        version: 29.7.0(@types/node@26.6.12)
+      jest-environment-jsdom:
+        specifier: ^29.7.0
+        version: 29.7.0
+      react:
+        specifier: 19.1.0
+        version: 19.1.0
+      react-dom:
+        specifier: 19.1.0
+        version: 19.1.0(react@19.1.0)
+      react-native:
+        specifier: 0.81.5
+        version: 0.81.5(@babel/core@7.29.21)(@types/react@19.1.17)(react@19.1.0)
+      react-native-gesture-handler:
+        specifier: ^2.28.0
+        version: 2.33.1(react-native@0.81.5(@babel/core@7.29.21)(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)
+      react-native-svg:
+        specifier: ^15.15.1
+        version: 15.16.2(react-native@0.81.5(@babel/core@7.29.21)(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)
+      react-native-view-shot:
+        specifier: ^6.2.1
+        version: 6.4.1(react-native@0.81.5(@babel/core@7.29.21)(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)
+      react-test-renderer:
+        specifier: 19.1.0
+        version: 19.1.0(react@19.1.0)
       typescript:
         specifier: ~5.9.3
         version: 5.9.3
@@ -25,7 +71,7 @@ importers:
     dependencies:
       '@applicaudia/inkbridge':
         specifier: workspace:*
-        version: link:../../packages/inkbridge
+        version: link:../..
       '@react-native-async-storage/async-storage':
         specifier: ^2.2.0
         version: 2.2.1(react-native@0.81.5(@babel/core@7.29.21)(@types/react@19.1.17)(react@19.1.0))
@@ -59,7 +105,7 @@ importers:
     dependencies:
       '@applicaudia/inkbridge':
         specifier: workspace:*
-        version: link:../../packages/inkbridge
+        version: link:../..
       react:
         specifier: 19.1.0
         version: 19.1.0
@@ -82,55 +128,6 @@ importers:
       vite:
         specifier: ^6.0.0
         version: 6.4.6(@types/node@26.6.12)(lightningcss@1.33.0)(terser@5.51.4)(yaml@2.9.1)
-
-  packages/inkbridge:
-    dependencies:
-      perfect-freehand:
-        specifier: ^1.2.2
-        version: 1.2.3
-    devDependencies:
-      '@jest/globals':
-        specifier: ^29.7.0
-        version: 29.7.0
-      '@types/jest':
-        specifier: ^29.5.14
-        version: 29.5.14
-      '@types/node':
-        specifier: ^26.6.12
-        version: 26.6.12
-      '@types/react':
-        specifier: ~19.1.0
-        version: 19.1.17
-      '@types/react-test-renderer':
-        specifier: ^19.1.0
-        version: 19.3.1
-      jest:
-        specifier: ^29.7.0
-        version: 29.7.0(@types/node@26.6.12)
-      jest-environment-jsdom:
-        specifier: ^29.7.0
-        version: 29.7.0
-      react:
-        specifier: 19.1.0
-        version: 19.1.0
-      react-dom:
-        specifier: 19.1.0
-        version: 19.1.0(react@19.1.0)
-      react-native:
-        specifier: 0.81.5
-        version: 0.81.5(@babel/core@7.29.21)(@types/react@19.1.17)(react@19.1.0)
-      react-native-gesture-handler:
-        specifier: ^2.28.0
-        version: 2.33.1(react-native@0.81.5(@babel/core@7.29.21)(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)
-      react-native-svg:
-        specifier: ^15.15.1
-        version: 15.16.2(react-native@0.81.5(@babel/core@7.29.21)(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)
-      react-native-view-shot:
-        specifier: ^6.2.1
-        version: 6.4.1(react-native@0.81.5(@babel/core@7.29.21)(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)
-      react-test-renderer:
-        specifier: 19.1.0
-        version: 19.1.0(react@19.1.0)
 
 packages:
 

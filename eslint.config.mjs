@@ -40,19 +40,19 @@ export default tseslint.config(
   },
   ...tseslint.configs.recommended,
   {
-    files: ['packages/inkbridge/src/core/**/*.{ts,tsx}'],
+    files: ['src/core/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-imports': ['error', { patterns: FRAMEWORK_FREE_CORE_PATTERNS }],
     },
   },
   {
-    files: ['packages/inkbridge/src/web/**/*.{ts,tsx}', 'packages/inkbridge/src/index.ts'],
+    files: ['src/web/**/*.{ts,tsx}', 'src/index.ts'],
     rules: {
       'no-restricted-imports': ['error', { patterns: WEB_ENTRY_PATTERNS }],
     },
   },
   {
-    files: ['packages/inkbridge/src/native/**/*.{ts,tsx}'],
+    files: ['src/native/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-imports': ['error', { patterns: NATIVE_ENTRY_PATTERNS }],
     },
