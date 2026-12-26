@@ -17,6 +17,7 @@ import {
   INK_PAGE_HEIGHT,
   INK_PAGE_WIDTH,
   INK_PRESSURE_MAX,
+  INK_STROKE_ID_MAX_CHARS,
   INK_TOOL_VALUES,
   type InkPageData,
   type InkStroke,
@@ -25,11 +26,11 @@ import {
 
 /**
  * Machine-readable discriminators for ink page validation failures; call
- * sites branch or log on the reason, not on message prose. 'notebook_budget'
- * is never thrown by this codec: it names the notebook-wide budget check,
- * which stays application-side (application payloads have their own totals
- * to bound); the reason member is exported so applications can reuse this
- * error type for that check without inventing a second error class.
+ * sites branch or log on the reason, not on message prose. The notebook
+ * -wide payload budget is a product-side check per ADR (application
+ * payloads have their own totals to bound), so this codec declares no
+ * budget reason: hosts that keep the check on this error type declare their
+ * own discriminator instead of reusing a codec one.
  */
 export type InkPageValidationReason =
   | 'not_json'
@@ -42,7 +43,7 @@ export type InkPageValidationReason =
   | 'points_shape'
   | 'coord'
   | 'pressure'
-  | 'notebook_budget';
+  | 'unknown_strokes';
 
 /**
  * Typed rejection of an ink page document. `reason` names the violated rule
@@ -91,16 +92,28 @@ export function decodeInkPage(raw: string): InkPageData {
   }
 
   // Data saved by an earlier experimental decoder has no ordering metadata.
-  // Refuse to save it rather than silently reorder unknown strokes.
+  // Refuse to save it rather than silently reorder unknown strokes. Own
+  // reason so hosts can distinguish the ordering-metadata rejection from a
+  // bad tool value.
   if (parsed.unknownStrokes !== undefined && (!Array.isArray(parsed.unknownStrokes) || parsed.unknownStrokes.length > 0)) {
-    throw new InkPageValidationError('tool');
+    throw new InkPageValidationError('unknown_strokes');
   }
   return { strokes: parsed.strokes.map((stroke: unknown, index: number) => parseStroke(stroke, index)) };
 }
 
 function parseStroke(raw: unknown, index: number): InkStroke {
   if (!isRecord(raw)) throw new InkPageValidationError('shape', `stroke ${index}`);
-  if (typeof raw.id !== 'string' || raw.id === '') throw new InkPageValidationError('stroke_id', `stroke ${index}`);
+  // Id validation runs FIRST and reports only the stroke index: the id is
+  // attacker-controlled input, so an oversized/hostile id must never reach
+  // any error message or detail unbounded (INK_STROKE_ID_MAX_CHARS caps
+  // what later reasons may quote).
+  if (
+    typeof raw.id !== 'string'
+    || raw.id === ''
+    || raw.id.length > INK_STROKE_ID_MAX_CHARS
+  ) {
+    throw new InkPageValidationError('stroke_id', `stroke ${index}`);
+  }
   if (!isInkTool(raw.tool)) throw new InkPageValidationError('tool', `stroke ${raw.id as string}`);
   if (typeof raw.color !== 'string' || raw.color === '') throw new InkPageValidationError('color', `stroke ${raw.id as string}`);
   if (typeof raw.size !== 'number' || !Number.isFinite(raw.size) || raw.size <= 0) {

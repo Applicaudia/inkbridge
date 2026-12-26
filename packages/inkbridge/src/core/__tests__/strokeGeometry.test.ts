@@ -5,7 +5,7 @@
  * background (the application pins its own parity test product-side).
  */
 
-import { strokeToOutlineD, strokeToRender } from '../strokeGeometry';
+import { findStrokeIdAtPoint, strokeToOutlineD, strokeToRender } from '../strokeGeometry';
 import {
   AREA_ERASER_TOOL,
   INK_AREA_ERASER_SIZE,
@@ -129,5 +129,45 @@ describe('eraser color derivation (theme page background, never a white literal)
 
   it('the whole-stroke eraser never produces a commit shape', () => {
     expect(() => activeStrokeShape('eraser', '#1A1A1A', '#FFFFFF')).toThrow();
+  });
+});
+
+describe('findStrokeIdAtPoint (whole-stroke eraser hit test)', () => {
+  // A sparse straight stroke: only two samples, so its midpoint exists in
+  // no stored vertex — a vertex-only hit test misses it.
+  const SPARSE_DIAGONAL = makeStroke([100, 100, INK_PRESSURE_MAX, 1100, 1100, INK_PRESSURE_MAX]);
+  // Straight down the middle of the diagonal (500, 500); the segment
+  // distance there is 0 while the nearest stored vertex is ~566 away.
+  it('hits the midpoint of a sparse straight stroke via distance-to-segment', () => {
+    expect(findStrokeIdAtPoint(500, 500, [SPARSE_DIAGONAL])).toBe('geometry-1');
+  });
+
+  it('still hits the stored vertices of a multi-point stroke', () => {
+    expect(findStrokeIdAtPoint(100, 100, [SPARSE_DIAGONAL])).toBe('geometry-1');
+    expect(findStrokeIdAtPoint(1100, 1100, [SPARSE_DIAGONAL])).toBe('geometry-1');
+  });
+
+  it('returns null beyond the shared tolerance off the segment body', () => {
+    // 40 units perpendicular to the diagonal, tolerance is 24.
+    expect(findStrokeIdAtPoint(500, 540, [SPARSE_DIAGONAL])).toBeNull();
+  });
+
+  it('keeps plain point handling for single-point dot strokes', () => {
+    const dot = makeStroke([300, 300, INK_PRESSURE_MAX]);
+    expect(findStrokeIdAtPoint(310, 300, [dot])).toBe('geometry-1');
+    expect(findStrokeIdAtPoint(300, 324, [dot])).toBe('geometry-1');
+    expect(findStrokeIdAtPoint(330, 300, [dot])).toBeNull();
+  });
+
+  it('selects the nearest stroke when several pass the tolerance', () => {
+    // (500, 515) is ~10.6 units off the diagonal body; the dot sits 5 units
+    // from the tap — nearer, so it wins regardless of iteration order.
+    const near = { ...makeStroke([505, 515, INK_PRESSURE_MAX]), id: 'near-dot' };
+    expect(findStrokeIdAtPoint(500, 515, [near, SPARSE_DIAGONAL])).toBe('near-dot');
+    expect(findStrokeIdAtPoint(500, 515, [SPARSE_DIAGONAL, near])).toBe('near-dot');
+  });
+
+  it('returns null for an empty page', () => {
+    expect(findStrokeIdAtPoint(500, 500, [])).toBeNull();
   });
 });

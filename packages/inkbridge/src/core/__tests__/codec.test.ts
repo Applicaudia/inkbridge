@@ -16,6 +16,7 @@ import {
   INK_PAGE_HEIGHT,
   INK_PAGE_WIDTH,
   INK_PRESSURE_MAX,
+  INK_STROKE_ID_MAX_CHARS,
   type InkPageData,
   type InkStroke,
 } from '../model';
@@ -114,7 +115,29 @@ describe('ink codec validation', () => {
 
   it('rejects unknown tools without opening a partial page', () => {
     expectReason(JSON.stringify({ strokes: [makeStroke(), { ...makeStroke(), tool: 'marker' }, makeStroke()] }), 'tool');
-    expectReason(JSON.stringify({ strokes: [makeStroke()], unknownStrokes: [makeStroke()] }), 'tool');
+  });
+
+  it('rejects unknownStrokes ordering metadata with its own reason (distinguishable from a bad tool)', () => {
+    expectReason(JSON.stringify({ strokes: [makeStroke()], unknownStrokes: [makeStroke()] }), 'unknown_strokes');
+    expectReason(JSON.stringify({ strokes: [makeStroke()], unknownStrokes: 'x' }), 'unknown_strokes');
+  });
+
+  it('rejects a stroke id over the 128-char cap with reason stroke_id (hostile ids never reach error text unbounded)', () => {
+    const hostileId = 'x'.repeat(INK_STROKE_ID_MAX_CHARS + 1);
+    expectReason(encodeInkPage(makePage([makeStroke({ id: hostileId })])), 'stroke_id');
+    // The rejection detail carries only the stroke index, never the raw id.
+    try {
+      decodeInkPage(encodeInkPage(makePage([makeStroke({ id: hostileId })])));
+      throw new Error('expected InkPageValidationError');
+    } catch (error) {
+      expect((error as InkPageValidationError).detail).not.toContain('xxxxx');
+    }
+  });
+
+  it('accepts a stroke id exactly at the cap', () => {
+    const id = 'a'.repeat(INK_STROKE_ID_MAX_CHARS);
+    const decoded = decodeInkPage(encodeInkPage(makePage([makeStroke({ id })])));
+    expect(decoded.strokes[0]?.id).toBe(id);
   });
 
   it('accepts every stored tool member', () => {

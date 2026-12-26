@@ -8,6 +8,7 @@ import {
   InkRenderError,
   inkPageRenderSize,
   resolveInkTheme,
+  strokeShapeFor,
   DEFAULT_RENDER_BACKGROUND,
   DEFAULT_RENDER_FORMAT,
   DEFAULT_RENDER_MAX_HEIGHT_PX,
@@ -15,6 +16,7 @@ import {
 import {
   DEFAULT_CAPTURE_TOOL,
   DEFAULT_INK_STROKE_SIZE,
+  INK_AREA_ERASER_SIZE,
   INK_DEFAULT_COLOR,
   INK_PAGE_HEIGHT,
   INK_PAGE_WIDTH,
@@ -70,6 +72,48 @@ describe('inkPageRenderSize', () => {
     const size = inkPageRenderSize(1);
     expect(size.widthPx).toBeGreaterThanOrEqual(1);
     expect(size.heightPx).toBeGreaterThanOrEqual(1);
+  });
+
+  it('rejects non-positive ceilings with the typed render error (a 1x1 PNG is a bug, not a clamp)', () => {
+    for (const ceiling of [0, -1, -3072, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      try {
+        inkPageRenderSize(ceiling);
+        throw new Error(`expected InkRenderError for ${String(ceiling)}`);
+      } catch (error) {
+        expect(error).toBeInstanceOf(InkRenderError);
+        expect((error as InkRenderError).reason).toBe('invalid_max_height_px');
+      }
+    }
+  });
+});
+
+describe('strokeShapeFor (shared stroke-shape SSOT for both capture arms)', () => {
+  it('maps the whole-stroke eraser to pen ink so drags commit instead of crashing', () => {
+    const shape = strokeShapeFor({ tool: 'eraser', color: '#000000' }, '#FFFFFF');
+    expect(shape).toEqual({ tool: 'pen', color: '#000000', size: DEFAULT_INK_STROKE_SIZE });
+  });
+
+  it('threads the configured strokeSize into pen strokes (web + native arms share this)', () => {
+    expect(strokeShapeFor({ tool: 'pen', color: '#204a6b', strokeSize: 11 }, '#FFFFFF'))
+      .toEqual({ tool: 'pen', color: '#204a6b', size: 11 });
+  });
+
+  it('keeps the area-eraser brush width fixed regardless of strokeSize', () => {
+    const shape = strokeShapeFor({ tool: 'areaEraser', strokeSize: 11 }, '#F1F5F9');
+    expect(shape.tool).toBe('areaEraser');
+    expect(shape.size).toBe(INK_AREA_ERASER_SIZE);
+    expect(shape.color).toBe('#F1F5F9');
+  });
+
+  it('applies the documented defaults when props are omitted', () => {
+    expect(strokeShapeFor({}, '#FFFFFF'))
+      .toEqual({ tool: 'pen', color: INK_DEFAULT_COLOR, size: DEFAULT_INK_STROKE_SIZE });
+  });
+
+  it('still rejects nothing — every capture-tool member resolves (the eraser maps, never throws)', () => {
+    for (const tool of ['pen', 'eraser', 'areaEraser'] as const) {
+      expect(() => strokeShapeFor({ tool }, '#FFFFFF')).not.toThrow();
+    }
   });
 });
 
