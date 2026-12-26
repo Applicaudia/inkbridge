@@ -190,10 +190,13 @@ pnpm build      # compile dist (committed until the npm release)
 pnpm typecheck  # strict tsc everywhere
 pnpm lint       # eslint flat config (import boundaries, no product aliases)
 pnpm test       # jest: codec, geometry, seam, web render, native arms, GLFBR
+pnpm --filter @applicaudia/inkbridge smoke:node   # Node ESM/CJS entry smoke
 ```
 
-CI runs lint + strict typecheck + jest, example typechecks + web demo build,
-and an Android `assembleDebug` of the Expo example (proving the GLFBR Kotlin
+CI runs lint + strict typecheck + jest (lib AND both examples), an example
+lint pass, the web demo build, a Node entry smoke of every package export,
+a dist-freshness check (the committed dist must match a fresh build), and an
+Android `assembleDebug` of the Expo example (proving the GLFBR Kotlin
 compiles against the library module) on every push and PR.
 
 ## License
