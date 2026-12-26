@@ -65,7 +65,7 @@ Back up the V:
 - [x] F21 (P3) Cap stroke id length (<= 128) in stroke_id validation + test
 - [x] F22 (P3) Dedicated codec reason 'unknown_strokes' for unknownStrokes ordering metadata + tests
 - [x] F23 (P3) Public-repo hygiene: strip closedloop_dev internal paths/line numbers/REQ ids from m1-notes + ADR
-- [ ] FR Verification: typecheck/lint/test/web-demo:build green; dist rebuilt fresh; node ESM + CJS import smoke of all four entries; pushed to main with CI watched to green; emulator smoke repeat (RNGH end-to-end + arm switcher)
+- [x] FR Verification: typecheck/lint/test/web-demo:build green; dist rebuilt fresh; node ESM + CJS import smoke of all four entries; pushed to main with CI watched to green; emulator smoke repeat (RNGH end-to-end + arm switcher)
 
 ## M2: LoopCloser full migration
 
