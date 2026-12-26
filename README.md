@@ -20,6 +20,22 @@ npm install @applicaudia/inkbridge
 - **`@applicaudia/inkbridge/core`** — framework-free model, codec, geometry,
   palm-rejection policy, and props contracts.
 
+## Screenshots
+
+Left: the Expo example on Android (RNGH capture arm; the GLFBR wet-ink arm
+mounts automatically on API 29+ devices and degrades to RNGH otherwise).
+Right: the web demo (plain `<div>` + Pointer Events; try a stylus, pressure
+shows up as stroke width).
+
+<p>
+  <img src="docs/screenshots/example-capture.png" width="260" alt="Expo example on Android: capture canvas with three colored strokes, tone and tool toolbar, arm readout">
+  <img src="docs/screenshots/example-export.png" width="260" alt="Expo example: InkView replay beside the canvas and the exported page PNG">
+  <img src="docs/screenshots/web-demo.png" width="420" alt="Web demo: capture canvas with two strokes and InkView replay beside it">
+</p>
+
+Both apps live under `examples/` and resolve the library by package name,
+so they double as integration checks for the published entry points.
+
 ## Platform resolution
 
 One package, exports-based split: bundlers resolve the web build (plain

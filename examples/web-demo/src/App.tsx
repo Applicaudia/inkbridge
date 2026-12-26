@@ -100,7 +100,7 @@ export function App(): React.JSX.Element {
       </div>
 
       <div style={{ height: 520, display: 'flex', gap: 16 }}>
-        <div style={{ flex: 2 }}>
+        <div style={{ flex: 2, display: 'flex' }}>
           <InkCanvas
             pageData={pageData}
             onStrokeCommit={onStrokeCommit}
