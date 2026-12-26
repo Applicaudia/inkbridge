@@ -30,3 +30,10 @@ Verified against `/Volumes/Projects/dev/closedloop_dev` (READ-ONLY) before any p
 
 - Capture prop union `InkCaptureTool = 'pen' | 'eraser' | 'areaEraser'` (default 'pen'); `tool='eraser'` = whole-stroke tap eraser (replaces eraserActive=true).
 - Stored/codec union stays `InkTool = 'pen' | 'areaEraser'` (INK_TOOL_VALUES): eraser taps never commit strokes, so 'eraser' must never enter stored data. Codec strictness unchanged.
+
+## Emulator smoke result (M1.G3, pixel_5_arm64 API 36, 2026-12-26)
+
+- App boots via Metro (906 modules), no crashes, no RedBox after bundle load.
+- InkCanvas mounts the GLFBR arm by default (API 36 >= 29 + native view resolves through autolinking); page-rect SurfaceView sized to the fitted page.
+- RNGH arm: two strokes committed end-to-end through the shared gesture decision (onStrokeCountChange readout "strokes: 2"); captureArm switcher works auto -> rngh -> glfbr and back.
+- KNOWN LIMITATION (pending owner device verification): the GLFBR arm mounts but its stroke-end commit is not observable on the emulator. No EGL/GL errors in logcat; hypothesis: software-GL emulator + Fabric interop legacy ViewManager events + synthetic finger input. The native interop event delivery was device-proven by the product ink lab (owner device data 2026-11-01) and the JS decision path is unit-covered (125 tests). Verify on a real Boox/pen device before M3 npm publish.

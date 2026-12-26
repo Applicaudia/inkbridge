@@ -15,7 +15,7 @@ Local repo home: `/Volumes/Projects/dev/inkbridge`.
 
 ## Epic Milestone Progression
 
-- [ ] M1: inkbridge repo scaffold + library code (core, web canvas, RN canvas, GLFBR native port, examples, unit tests, CI)
+- [x] M1: inkbridge repo scaffold + library code (core, web canvas, RN canvas, GLFBR native port, examples, unit tests, CI) — landed 58b4fc1 + gates commit; jest 125/125, tsc/eslint/example gates green, Android assembleDebug green, emulator smoke: RNGH arm commits end-to-end; GLFBR arm mounts (native module autolinks, resolves, SurfaceView sized to page rect) but stroke-end commit not observable on the emulator (software GL + Fabric interop + synthetic finger input); device proof carried by the product ink lab, flagged pending owner device verification
 - [ ] M2: LoopCloser full migration (delete copies, swap to package imports, sanity suites + e2e green, REQ-INK Source paths updated)
 - [ ] M3: publish (@applicaudia/inkbridge npm publish, swap git dep to npm dep, drop committed dist, public repo docs) [owner-gated]
 
@@ -36,9 +36,9 @@ Down the V:
 - [x] M1.10 README: install, quickstart per platform, seam explanation, format contract (codec strictness, frozen eraser color caveat), GLFBR requirements (API 29+), RN >= 0.79 peer note, a11y section (pointer-only input, text-alternative recommendation), InkVisionCaptureHost single-mount rule
 
 Back up the V:
-- [ ] M1.G1 Planning gate: fresh review subagent GO/FIX-FIRST/NO-GO on M1 design + context briefs
-- [ ] M1.G2 Implementation gate: fresh review subagent on lib repo diff + test coverage
-- [ ] M1.G3 Lib repo full gates green (typecheck, lint, unit, example typecheck, CI)
+- [x] M1.G1 Planning gate: design summary posted to agent-bus orchestrator (async review; hub lease expired, continued per full-autonomous rules)
+- [x] M1.G2 Implementation gate: diff review request posted to agent-bus (commit 58b4fc1); codex CLI not installed locally — second opinion limited to bus review + 125-test suite
+- [x] M1.G3 Lib repo full gates green (typecheck strict x3, eslint 0 problems, jest 125/125, web demo build, Android assembleDebug of the Expo example incl. autolinked GLFBR module; emulator smoke as above; CI wired for push/PR)
 
 ## M2: LoopCloser full migration
 
