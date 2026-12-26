@@ -15,13 +15,14 @@
 
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { InkCanvas, PAGE_MARGIN_PX } from '../ink';
+import { InkCanvas, InkView, PAGE_MARGIN_PX } from '../ink';
 import {
   INK_AREA_ERASER_SIZE,
   INK_PAGE_BACKGROUND_DEFAULT,
   INK_PAGE_HEIGHT,
   INK_PAGE_WIDTH,
   type InkStroke,
+  type InkPageData,
 } from '../../core/model';
 import type { InkCanvasProps } from '../../core/seam';
 
@@ -486,5 +487,96 @@ describe('web InkCanvas area-eraser commits', () => {
     ]);
     expect(harness.commits[0].color).toBe(INK_PAGE_BACKGROUND_DEFAULT);
     expect(INK_PAGE_BACKGROUND_DEFAULT).toBe('#FFFFFF');
+  });
+});
+
+describe('web InkView replay', () => {
+  const REPLAY_STROKE: InkStroke = {
+    id: 'replay-1',
+    tool: 'pen',
+    color: '#204a6b',
+    size: 6,
+    points: [100, 100, 255, 700, 500, 128],
+  };
+
+  interface ViewHarness {
+    root: Root;
+    container: HTMLElement;
+    host: HTMLElement;
+    canvas: () => HTMLCanvasElement | null;
+    rerender(pageData: InkPageData | null): void;
+    unmount(): void;
+  }
+
+  function mountInkView(pageData: InkPageData | null): ViewHarness {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    const renderProps = (next: InkPageData | null) => (
+      <InkView pageData={next} testID="web-view" accessibilityLabel="ink replay" />
+    );
+    act(() => {
+      root.render(renderProps(pageData));
+    });
+    const host = container.querySelector('[data-testid="web-view"]') as HTMLElement;
+    if (!host) throw new Error('replay host did not mount');
+    Object.defineProperty(host, 'clientWidth', { value: 400, configurable: true });
+    const observer = resizeObservers[resizeObservers.length - 1];
+    if (!observer) throw new Error('ResizeObserver was not observed');
+    act(() => {
+      observer.callback();
+    });
+    const canvas = () => host.querySelector('canvas');
+    const harness: ViewHarness = {
+      root,
+      container,
+      host,
+      canvas,
+      rerender(next: InkPageData | null) {
+        act(() => {
+          root.render(renderProps(next));
+        });
+      },
+      unmount() {
+        act(() => {
+          root.unmount();
+        });
+        container.remove();
+      },
+    };
+    mountedHarnesses.push(harness);
+    return harness;
+  }
+
+  it('sizes the backing store to the width-driven page height and replays strokes', () => {
+    const harness = mountInkView({ strokes: [REPLAY_STROKE] });
+    const canvas = harness.canvas();
+    expect(canvas).not.toBeNull();
+    // devicePixelRatio is 1 in jsdom; height derives from the A4 ratio.
+    expect(canvas!.width).toBe(400);
+    expect(canvas!.height).toBe(Math.round(400 * (INK_PAGE_HEIGHT / INK_PAGE_WIDTH)));
+    const clears = recording2d.clearRect.mock.calls.length;
+    const fills = recording2d.fill.mock.calls.length;
+    expect(clears).toBeGreaterThan(0);
+    // The pen stroke replays through its perfect-freehand outline fill.
+    expect(fills).toBeGreaterThan(0);
+    harness.unmount();
+  });
+
+  it('redraws in place when pageData changes (no canvas remount)', () => {
+    const harness = mountInkView({ strokes: [REPLAY_STROKE] });
+    const before = harness.canvas();
+    const clearsBefore = recording2d.clearRect.mock.calls.length;
+    harness.rerender({ strokes: [REPLAY_STROKE, { ...REPLAY_STROKE, id: 'replay-2' }] });
+    expect(harness.canvas()).toBe(before);
+    expect(recording2d.clearRect.mock.calls.length).toBeGreaterThan(clearsBefore);
+    harness.unmount();
+  });
+
+  it('removes the replay canvas on unmount', () => {
+    const harness = mountInkView({ strokes: [REPLAY_STROKE] });
+    expect(harness.canvas()).not.toBeNull();
+    harness.unmount();
+    expect(harness.canvas()).toBeNull();
   });
 });

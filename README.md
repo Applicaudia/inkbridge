@@ -1,5 +1,7 @@
 # inkbridge
 
+[![ci](https://github.com/Applicaudia/inkbridge/actions/workflows/ci.yml/badge.svg)](https://github.com/Applicaudia/inkbridge/actions/workflows/ci.yml)
+
 Cross-platform ink capture and replay for React Native and the web:
 pressure-sensitive pen strokes, palm rejection, an Android front-buffered
 wet-ink layer, a strict JSON codec, and injected (never imported) styling.
