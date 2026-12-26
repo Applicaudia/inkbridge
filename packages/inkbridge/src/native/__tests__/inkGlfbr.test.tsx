@@ -77,8 +77,11 @@ jest.mock('react-native', () => {
       if (property === 'requireNativeComponent') {
         // Function-typed (not a named arrow type): babel-jest's hoist guard
         // rejects out-of-scope identifiers even inside type annotations.
-        const delegate = target.requireNativeComponent as (name: string) => unknown;
-        return (name: string) => (name === 'InkGlfbrView' ? mockInkGlfbrView : delegate(name));
+        // babel-jest's jest.mock hoist guard rejects ANY out-of-scope identifier
+        // appearing inside the factory, including in type annotations; params are
+        // prefixed `mock` to satisfy the allowlist.
+        const delegate = target.requireNativeComponent as (mockName: string) => unknown;
+        return (mockName: string) => (mockName === 'InkGlfbrView' ? mockInkGlfbrView : delegate(mockName));
       }
       return target[property];
     },
