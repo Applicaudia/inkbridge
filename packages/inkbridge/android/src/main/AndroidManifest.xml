@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Wet-ink capture module; the package class is discovered by RN autolinking. -->
+    </application>
+</manifest>

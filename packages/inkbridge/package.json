@@ -1,0 +1,88 @@
+{
+  "name": "@applicaudia/inkbridge",
+  "version": "0.1.0",
+  "description": "Cross-platform ink capture and replay: pressure-sensitive pen strokes, palm rejection, an Android front-buffered wet-ink layer, and a strict JSON codec.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Applicaudia/inkbridge.git"
+  },
+  "keywords": [
+    "react-native",
+    "ink",
+    "stylus",
+    "handwriting",
+    "sketch",
+    "e-ink",
+    "palm-rejection",
+    "canvas"
+  ],
+  "main": "dist/index.js",
+  "module": "dist/esm/index.js",
+  "types": "dist/index.d.ts",
+  "react-native": "dist/native/index.js",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "react-native": "./dist/native/index.js",
+      "import": "./dist/esm/index.js",
+      "default": "./dist/index.js"
+    },
+    "./core": {
+      "types": "./dist/core/index.d.ts",
+      "import": "./dist/esm/core/index.js",
+      "default": "./dist/core/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "android",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && tsc -p tsconfig.build.esm.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src jest",
+    "test": "jest"
+  },
+  "dependencies": {
+    "perfect-freehand": "^1.2.2"
+  },
+  "peerDependencies": {
+    "react": ">=18.0.0",
+    "react-native": ">=0.79.0",
+    "react-native-gesture-handler": ">=2.20.0",
+    "react-native-svg": ">=15.0.0",
+    "react-native-view-shot": ">=4.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react-native": {
+      "optional": true
+    },
+    "react-native-gesture-handler": {
+      "optional": true
+    },
+    "react-native-svg": {
+      "optional": true
+    },
+    "react-native-view-shot": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@jest/globals": "^29.7.0",
+    "@types/jest": "^29.5.14",
+    "@types/node": "^26.6.12",
+    "@types/react": "~19.1.0",
+    "@types/react-test-renderer": "^19.1.0",
+    "jest": "^29.7.0",
+    "react": "19.1.0",
+    "react-native": "0.81.5",
+    "react-native-gesture-handler": "^2.28.0",
+    "react-native-svg": "^15.15.1",
+    "react-native-view-shot": "^6.2.1",
+    "react-test-renderer": "19.1.0"
+  }
+}

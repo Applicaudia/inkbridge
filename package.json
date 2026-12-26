@@ -1,0 +1,23 @@
+{
+  "name": "inkbridge-monorepo",
+  "private": true,
+  "version": "0.1.0",
+  "license": "MIT",
+  "packageManager": "pnpm@10.34.10",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "pnpm --filter @applicaudia/inkbridge build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint",
+    "test": "pnpm --filter @applicaudia/inkbridge test",
+    "web-demo:build": "pnpm --filter inkbridge-web-demo build"
+  },
+  "devDependencies": {
+    "eslint": "^9.17.0",
+    "eslint-plugin-react-hooks": "^5.1.0",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.18.0"
+  }
+}

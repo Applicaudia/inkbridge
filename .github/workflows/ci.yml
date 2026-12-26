@@ -1,0 +1,72 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lib:
+    name: lib (lint + tsc strict + jest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: lint
+        run: pnpm --filter @applicaudia/inkbridge lint
+      - name: typecheck (strict)
+        run: pnpm --filter @applicaudia/inkbridge typecheck
+      - name: build dist
+        run: pnpm --filter @applicaudia/inkbridge build
+      - name: test
+        run: pnpm --filter @applicaudia/inkbridge test -- --ci
+
+  examples:
+    name: examples (typecheck + web demo build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: expo example typecheck
+        run: pnpm --filter inkbridge-example-expo typecheck
+      - name: web demo typecheck
+        run: pnpm --filter inkbridge-web-demo typecheck
+      - name: web demo build
+        run: pnpm --filter inkbridge-web-demo build
+
+  android:
+    name: android (Expo example assembleDebug compiles the GLFBR module)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: pnpm install --frozen-lockfile
+      - name: expo prebuild (android)
+        run: pnpm --filter inkbridge-example-expo exec expo prebuild -p android --no-install
+      - name: gradle assembleDebug
+        working-directory: examples/expo/android
+        run: ./gradlew assembleDebug --no-daemon

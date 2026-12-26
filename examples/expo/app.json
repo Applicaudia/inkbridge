@@ -1,0 +1,16 @@
+{
+  "expo": {
+    "name": "inkbridge-example",
+    "slug": "inkbridge-example",
+    "version": "0.1.0",
+    "platforms": ["ios", "android"],
+    "ios": {
+      "bundleIdentifier": "se.applicaudia.inkbridge.example",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "se.applicaudia.inkbridge.example"
+    },
+    "newArchEnabled": true
+  }
+}
