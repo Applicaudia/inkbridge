@@ -40,8 +40,6 @@ import Svg, { Path, Rect } from 'react-native-svg';
 import { Gesture, GestureDetector, NativeViewGestureHandler } from 'react-native-gesture-handler';
 import {
   AREA_ERASER_TOOL,
-  DEFAULT_CAPTURE_TOOL,
-  INK_DEFAULT_COLOR,
   INK_PAGE_HEIGHT,
   INK_PAGE_WIDTH,
   INK_POINT_STRIDE,
@@ -51,7 +49,6 @@ import {
   MOTION_EVENT_TOOL_STYLUS,
   MOTION_EVENT_TOOL_UNKNOWN,
   TAP_MAX_MOVEMENT_PX,
-  activeStrokeShape,
   generateStrokeId,
   hexToPackedArgbInt,
   quantizePointerPressure,
@@ -59,6 +56,7 @@ import {
   type InkStroke,
 } from '../core/model';
 import { strokeToRender } from '../core/strokeGeometry';
+import { softCheck } from '../core/contracts';
 import {
   createPalmRejectionPolicy,
   MOUSE_POINTER_TYPE,
@@ -78,6 +76,7 @@ import {
   InkRenderError,
   inkPageRenderSize,
   resolveInkTheme,
+  strokeShapeFor,
   type InkRenderedPage,
   type RenderInkPageToPng,
   type RenderInkPageToPngOptions,
@@ -566,21 +565,6 @@ interface CaptureArmProps extends InkCanvasProps {
 }
 
 /**
- * Stroke shape SSOT: the active tool + pen color + themed eraser color. The
- * whole-stroke eraser previews and commits PEN ink for drags (its tap case
- * resolves to an eraseTap before any shape is needed), so it maps to 'pen'
- * here; the stored-shape function rejects 'eraser' by contract.
- */
-function strokeShapeFor(props: InkCanvasProps, eraserColor: string): ActiveStrokeShape {
-  const tool = props.tool ?? DEFAULT_CAPTURE_TOOL;
-  return activeStrokeShape(
-    tool === 'eraser' ? 'pen' : tool,
-    props.color ?? INK_DEFAULT_COLOR,
-    eraserColor,
-  );
-}
-
-/**
  * RNGH + SVG capture arm (iOS always; Android below API 29 / after a GLFBR
  * init failure). Behavior: the end-of-gesture decision runs through the
  * shared resolveStrokeGestureEnd and the palm policy/pen-seen state lives in
@@ -928,11 +912,14 @@ function GlfbrInkCanvas(props: GlfbrArmProps): React.JSX.Element | null {
     setClearToken((token) => token + 1);
   }, [committedStrokes]);
 
+  // Narrowed to the callback actually consumed: keyed on the whole props
+  // object this handler was recreated every render.
+  const onInitFailure = props.onInitFailure;
   const handleInitResult = useCallback(
     (event: NativeSyntheticEvent<GlfbrInitResultEvent>) => {
-      if (!event.nativeEvent.ok) props.onInitFailure();
+      if (!event.nativeEvent.ok) onInitFailure();
     },
-    [props],
+    [onInitFailure],
   );
 
   const handleStrokeEnd = useCallback(
@@ -1040,8 +1027,13 @@ function GlfbrInkCanvas(props: GlfbrArmProps): React.JSX.Element | null {
           {/* NativeViewGestureHandler is the RNGH-sanctioned way to let a
               plain native view receive touches under GestureHandlerRootView
               (without it the root intercepts and the view never sees the
-              pen). */}
-          <View style={overlayStyle}>
+              pen). pointerEvents="none" when disabled: the overlay drops
+              touch capture entirely, so a disabled canvas neither renders
+              wet ink nor fires stroke-end (replay/read-only mode; the JS
+              stroke-end guard remains a backstop for an in-flight gesture).
+              Rendered from props directly so the gate flips on the same
+              render the prop changes. */}
+          <View style={overlayStyle} pointerEvents={props.disabled === true ? 'none' : 'auto'}>
             <NativeViewGestureHandler>
               <GlfbrView
                 style={surfaceStyle}
@@ -1166,11 +1158,12 @@ const surfaceStyle = {
  * container (position absolute beyond the viewport, collapsable={false} so
  * the native view exists; full opacity because an opacity-0 layer snapshots
  * fully transparent). The client wiring mounts the host once;
- * renderInkPageToPng hands the strokes to it through a module-level pending
- * slot, waits one settle interval for RN to commit and paint the page, then
- * captureRef to raw PNG base64. Pages are request-transient (never
- * persisted). Degradation contract: InkRenderError only; the caller skips
- * the page with a visible notice and never hard-fails.
+ * renderInkPageToPng hands the strokes and the requested page background to
+ * it through a module-level pending slot, waits one settle interval for RN
+ * to commit and paint the page, then captureRef to raw PNG base64. Pages
+ * are request-transient (never persisted). Degradation contract:
+ * InkRenderError only; the caller skips the page with a visible notice and
+ * never hard-fails.
  */
 
 const CAPTURE_RESULT_BASE64 = 'base64' as const;
@@ -1204,11 +1197,32 @@ const captureHostView: { current: View | null } = { current: null };
  * Strokes the host should render, tagged with the requesting capture's
  * token: module-level slot, memory-only, transient. The token lets a
  * capture verify after the settle await that the host still holds ITS page.
+ * `background` carries the capture's requested page background: InkView
+ * paints an opaque themed page rect, so the captureRef backgroundColor
+ * alone would sit invisibly BEHIND it — the rendered page itself must
+ * carry the requested background (web parity).
  */
-let pendingCaptureStrokes: { token: string; strokes: InkStroke[] } | null = null;
+let pendingCaptureStrokes: { token: string; strokes: InkStroke[]; background: string | null } | null = null;
 
 /** Host notification callback; null while no host is mounted. */
 let notifyCaptureHost: (() => void) | null = null;
+
+/**
+ * Theme the capture host's InkView renders with: the requested capture
+ * background overrides the themed page background so the rendered page (an
+ * opaque SVG page rect) carries it — the captureRef backgroundColor alone
+ * sits invisibly BEHIND that rect. Exported-for-tests: the host re-renders
+ * through a module-level notify -> setState chain that jest's act batching
+ * only flushes at scope exit, so the mid-capture paint is not observable in
+ * react-test-renderer; the derivation is pinned here instead.
+ */
+export function captureHostTheme(
+  theme: InkVisionCaptureHostProps['theme'],
+  requestedBackground: string | null | undefined,
+): InkVisionCaptureHostProps['theme'] {
+  if (requestedBackground === null || requestedBackground === undefined) return theme;
+  return { ...theme, pageBackground: requestedBackground };
+}
 
 /**
  * Serialization chain for capture requests: captures share ONE module-level
@@ -1234,9 +1248,23 @@ export function InkVisionCaptureHost({ theme }: InkVisionCaptureHostProps): Reac
   const themeKey = JSON.stringify(theme ?? null);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- memoized on the serialized theme config
   const resolvedTheme = useMemo(() => resolveInkTheme(theme), [themeKey]);
-  const [strokes, setStrokes] = useState<InkStroke[] | null>(null);
+  const [capturePage, setCapturePage] = useState<{ strokes: InkStroke[] | null; background: string | null }>({
+    strokes: null,
+    background: null,
+  });
   useEffect(() => {
-    notifyCaptureHost = () => setStrokes(pendingCaptureStrokes?.strokes ?? null);
+    // Singleton capture slot: a second host mounting would silently steal
+    // the slot (and its in-flight captures) from the first host. Soft
+    // contract: notify, don't throw (the render still works — only capture
+    // routing is affected).
+    softCheck(
+      notifyCaptureHost === null,
+      'InkVisionCaptureHost mounted while another host already owns the singleton capture slot; the previous host loses capture routing',
+    );
+    notifyCaptureHost = () => setCapturePage({
+      strokes: pendingCaptureStrokes?.strokes ?? null,
+      background: pendingCaptureStrokes?.background ?? null,
+    });
     return () => {
       notifyCaptureHost = null;
       captureHostView.current = null;
@@ -1260,7 +1288,12 @@ export function InkVisionCaptureHost({ theme }: InkVisionCaptureHostProps): Reac
         backgroundColor: resolvedTheme.pageBackground,
       }}
     >
-      <InkView pageData={strokes === null ? null : { strokes }} theme={theme} />
+      {/* The requested capture background overrides the themed page
+          background so the rendered page (an opaque SVG rect) carries it. */}
+      <InkView
+        pageData={capturePage.strokes === null ? null : { strokes: capturePage.strokes }}
+        theme={captureHostTheme(theme, capturePage.background)}
+      />
     </View>
   );
 }
@@ -1277,7 +1310,7 @@ async function captureThroughHost(strokes: InkStroke[], options?: RenderInkPageT
   const token = generateStrokeId();
   try {
     for (let attempt = 0; attempt < CAPTURE_MAX_ATTEMPTS; attempt += 1) {
-      pendingCaptureStrokes = { token, strokes };
+      pendingCaptureStrokes = { token, strokes, background: options?.background ?? null };
       notifyCaptureHost();
       await waitCaptureSettle();
       // Slot race guard: if the slot no longer holds this request's strokes,

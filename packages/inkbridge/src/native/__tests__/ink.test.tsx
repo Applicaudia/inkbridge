@@ -23,6 +23,7 @@ import {
   InkView,
   PAN_GESTURE_TEST_ID,
   PAGE_MARGIN_PX,
+  captureHostTheme,
   nativePointerTypeToPolicy,
   pageRectScaleForHost,
   renderInkPageToPng,
@@ -42,6 +43,7 @@ import {
   type InkRenderErrorReason,
 } from '../../core/seam';
 import { captureRef } from 'react-native-view-shot';
+import { resetSoftViolationHandler, setSoftViolationHandler } from '../../core/contracts';
 import {
   MOUSE_POINTER_TYPE,
   PEN_POINTER_TYPE,
@@ -631,6 +633,24 @@ describe('native InkCanvas page-rect drawable box (both aspect classes)', () => 
   });
 });
 
+// The capture host's InkView theme derivation: the requested capture
+// background overrides the themed page background so the rendered page (an
+// opaque SVG page rect) carries it (web render parity).
+describe('captureHostTheme (capture background override)', () => {
+  it('overrides the page background with the requested capture background', () => {
+    expect(captureHostTheme({ pageBackground: '#F1F5F9' }, '#FDF6E3'))
+      .toEqual({ pageBackground: '#FDF6E3' });
+    expect(captureHostTheme(undefined, '#FDF6E3')).toEqual({ pageBackground: '#FDF6E3' });
+  });
+
+  it('keeps the host theme when no background was requested', () => {
+    const theme = { pageBackground: '#F1F5F9' };
+    expect(captureHostTheme(theme, null)).toBe(theme);
+    expect(captureHostTheme(theme, undefined)).toBe(theme);
+    expect(captureHostTheme(undefined, null)).toBeUndefined();
+  });
+});
+
 // Native ink-page-to-PNG render through the seam with react-native-view-shot
 // mocked (the real package needs the native snapshot renderer). Covers the
 // typed error paths and the capture orchestration contract.
@@ -652,18 +672,62 @@ describe('native renderInkPageToPng (vision path)', () => {
     jest.clearAllMocks();
   });
 
-  function renderCaptureHost(): ReactTestRenderer.ReactTestRenderer {
+  function renderCaptureHost(theme?: Parameters<typeof InkVisionCaptureHost>[0]['theme']): ReactTestRenderer.ReactTestRenderer {
     let renderer!: ReactTestRenderer.ReactTestRenderer;
     ReactTestRenderer.act(() => {
       renderer = ReactTestRenderer.create(
         <GestureHandlerRootView style={{ flex: 1 }}>
-          <InkVisionCaptureHost />
+          <InkVisionCaptureHost theme={theme} />
         </GestureHandlerRootView>,
       );
     });
     mountedRenderers.push(renderer);
     return renderer;
   }
+
+  it('applies options.background to the rendered page (the opaque page rect hides the captureRef background)', async () => {
+    renderCaptureHost();
+    (captureRef as jest.Mock).mockResolvedValueOnce(CAPTURE_BASE64);
+
+    await ReactTestRenderer.act(async () => {
+      await renderInkPageToPng([STROKE], { background: '#FDF6E3' });
+    });
+
+    // captureRef carries the background for capture formats that honor
+    // transparency; the host's InkView page rect paints it too, derived
+    // through captureHostTheme (pinned below — the mid-capture host paint
+    // itself is not observable under react-test-renderer act batching).
+    expect(captureRef).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ backgroundColor: '#FDF6E3' }),
+    );
+  });
+
+  it('keeps the themed page background when no options.background is requested', async () => {
+    const host = renderCaptureHost({ pageBackground: '#FDF6E3' });
+    (captureRef as jest.Mock).mockResolvedValueOnce(CAPTURE_BASE64);
+
+    await ReactTestRenderer.act(async () => {
+      await renderInkPageToPng([STROKE]);
+    });
+
+    const rects = host.root.findAll((node) => (node.type as unknown as string) === 'Rect');
+    expect(rects.length).toBeGreaterThan(0);
+    expect(rects[0].props.fill).toBe('#FDF6E3');
+  });
+
+  it('soft-checks a second host mounting instead of silently stealing the singleton capture slot', () => {
+    renderCaptureHost();
+    const violations: string[] = [];
+    setSoftViolationHandler((violation) => violations.push(violation.message));
+    try {
+      renderCaptureHost();
+    } finally {
+      resetSoftViolationHandler();
+    }
+    expect(violations).toHaveLength(1);
+    expect(violations[0]).toContain('InkVisionCaptureHost');
+  });
 
   it('rejects zero strokes with empty_page', async () => {
     await expect(
@@ -907,6 +971,73 @@ describe('native InkCanvas area-eraser commits', () => {
     });
     expect(commits.length).toBe(1);
     expect(commits[0].color).toBe('#FDF6E3');
+    renderer.unmount();
+  });
+});
+
+// strokeSize prop threading through the shared shape SSOT (RNGH arm).
+describe('native InkCanvas strokeSize prop', () => {
+  const HOST_LAYOUT = { width: 800, height: 1030 };
+
+  it('a non-default strokeSize reaches the committed stroke', () => {
+    const commits: InkStroke[] = [];
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {
+      renderer = ReactTestRenderer.create(
+        <GestureHandlerRootView style={{ flex: 1 }}>
+          <InkCanvas
+            pageData={null}
+            onStrokeCommit={(stroke) => commits.push(stroke)}
+            color="#000000"
+            strokeSize={11}
+            fingerDrawingEnabled={false}
+            testID={CANVAS_TEST_ID}
+          />
+        </GestureHandlerRootView>,
+      );
+    });
+    fireRnghPageRectLayouts(renderer, HOST_LAYOUT);
+    act(() => {
+      fireGestureHandler<PanGesture>(getByGestureTestId(PAN_GESTURE_TEST_ID), [
+        { state: State.BEGAN, pointerType: PointerType.STYLUS, x: 100, y: 100 },
+        { state: State.ACTIVE, pointerType: PointerType.STYLUS, x: 200, y: 300 },
+        { state: State.END, pointerType: PointerType.STYLUS, x: 400, y: 500 },
+      ]);
+    });
+    expect(commits).toHaveLength(1);
+    expect(commits[0].size).toBe(11);
+    renderer.unmount();
+  });
+
+  it('strokeSize never changes the area-eraser brush width', () => {
+    const commits: InkStroke[] = [];
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {
+      renderer = ReactTestRenderer.create(
+        <GestureHandlerRootView style={{ flex: 1 }}>
+          <InkCanvas
+            pageData={null}
+            onStrokeCommit={(stroke) => commits.push(stroke)}
+            color="#000000"
+            tool="areaEraser"
+            strokeSize={11}
+            fingerDrawingEnabled={false}
+            testID={CANVAS_TEST_ID}
+          />
+        </GestureHandlerRootView>,
+      );
+    });
+    fireRnghPageRectLayouts(renderer, HOST_LAYOUT);
+    act(() => {
+      fireGestureHandler<PanGesture>(getByGestureTestId(PAN_GESTURE_TEST_ID), [
+        { state: State.BEGAN, pointerType: PointerType.STYLUS, x: 10, y: 10 },
+        { state: State.ACTIVE, pointerType: PointerType.STYLUS, x: 200, y: 300 },
+        { state: State.END, pointerType: PointerType.STYLUS, x: 400, y: 500 },
+      ]);
+    });
+    expect(commits.length).toBe(1);
+    expect(commits[0].tool).toBe(AREA_ERASER_TOOL);
+    expect(commits[0].size).toBe(INK_AREA_ERASER_SIZE);
     renderer.unmount();
   });
 });

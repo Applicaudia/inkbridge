@@ -421,6 +421,21 @@ describe('android platform (API 33)', () => {
     harness.renderer.unmount();
   });
 
+  it('drops touch capture on the overlay while disabled so no wet ink renders, and restores it when re-enabled', () => {
+    const harness = renderHarness({ disabled: true });
+    const findOverlays = (pointerEvents: string) => harness.renderer.root.findAll(
+      (node) => node.props.pointerEvents === pointerEvents,
+    );
+    // The overlay is the only view in the canvas that sets pointerEvents.
+    expect(findOverlays('none').length).toBeGreaterThan(0);
+    expect(findOverlays('auto')).toHaveLength(0);
+    // The gate flips on the same render the prop changes.
+    harness.rerender({ disabled: false });
+    expect(findOverlays('auto').length).toBeGreaterThan(0);
+    expect(findOverlays('none')).toHaveLength(0);
+    harness.renderer.unmount();
+  });
+
   it('pen-seen fires once from the stroke-end toolType, canceled pen strokes included', () => {
     const harness = renderHarness();
     harness.fireStrokeEnd([100, 100, 1, 300, 240, 1], MOTION_EVENT_TOOL_STYLUS, true);
@@ -511,6 +526,22 @@ describe('android platform (API 33)', () => {
     const harness = renderHarness();
     expect(harness.nativeInstance().props.colorInt).toBe(hexToPackedArgbInt('#204a6b'));
     expect(harness.nativeInstance().props.strokeWidthDp).toBe(DEFAULT_INK_STROKE_SIZE);
+    harness.renderer.unmount();
+  });
+
+  it('threads strokeSize into the live wet-ink width and the committed stroke', () => {
+    // 1:1 fit host: dp width == canonical size.
+    const harness = renderHarness({ strokeSize: 11 });
+    expect(harness.nativeInstance().props.strokeWidthDp).toBe(11);
+    harness.fireStrokeEnd([100, 100, 1, 400, 320, 1], MOTION_EVENT_TOOL_STYLUS);
+    expect(harness.commits.length).toBe(1);
+    expect(harness.commits[0].size).toBe(11);
+    harness.renderer.unmount();
+  });
+
+  it('strokeSize never changes the area-eraser brush width', () => {
+    const harness = renderHarness({ tool: 'areaEraser', strokeSize: 11 });
+    expect(harness.nativeInstance().props.strokeWidthDp).toBe(INK_AREA_ERASER_SIZE);
     harness.renderer.unmount();
   });
 });
