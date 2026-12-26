@@ -10,8 +10,8 @@
  * browser APIs: Path2D construction happens in the platform entries.
  */
 import { getStroke } from 'perfect-freehand';
-import { AREA_ERASER_TOOL, ERASER_HIT_TOLERANCE_PAGE_UNITS, INK_PRESSURE_MAX, } from './model';
-import { requires } from './contracts';
+import { AREA_ERASER_TOOL, ERASER_HIT_TOLERANCE_PAGE_UNITS, INK_PRESSURE_MAX, } from './model.js';
+import { requires } from './contracts.js';
 /** Pressure sensitivity: stored pressure drives width; no velocity simulation. */
 const STROKE_THINNING = 0.7;
 /** Outline smoothing (0-1): higher = fewer control points, softer edges. */
@@ -103,25 +103,56 @@ function toSvgPathD(outline) {
     return parts.join(' ');
 }
 /**
+ * Squared distance from point P to the segment A-B (clamped projection).
+ * A degenerate zero-length segment measures as the point itself.
+ */
+function distanceSquaredToSegment(pointX, pointY, segAX, segAY, segBX, segBY) {
+    const segDX = segBX - segAX;
+    const segDY = segBY - segAY;
+    const lengthSquared = segDX * segDX + segDY * segDY;
+    if (lengthSquared === 0) {
+        const deltaX = pointX - segAX;
+        const deltaY = pointY - segAY;
+        return deltaX * deltaX + deltaY * deltaY;
+    }
+    const projection = Math.max(0, Math.min(1, ((pointX - segAX) * segDX + (pointY - segAY) * segDY) / lengthSquared));
+    const closestX = segAX + projection * segDX;
+    const closestY = segAY + projection * segDY;
+    const deltaX = pointX - closestX;
+    const deltaY = pointY - closestY;
+    return deltaX * deltaX + deltaY * deltaY;
+}
+/**
  * Nearest committed stroke within the shared eraser tolerance
  * (ERASER_HIT_TOLERANCE_PAGE_UNITS, model.ts SSOT also consumed by the
  * canvas tap gating): whole-stroke eraser hit test shared by the web canvas
- * and any application-side nearest-stroke removal.
+ * and any application-side nearest-stroke removal. Geometry is measured
+ * against the stroke's SEGMENTS (clamped point-to-segment distance), so a
+ * tap on the midpoint of a sparse straight stroke hits; single-point dot
+ * strokes keep the plain point distance.
  */
 export function findStrokeIdAtPoint(pageX, pageY, strokes) {
     const toleranceSquared = ERASER_HIT_TOLERANCE_PAGE_UNITS * ERASER_HIT_TOLERANCE_PAGE_UNITS;
     let nearestDistanceSquared = Number.POSITIVE_INFINITY;
     let nearestStrokeId = null;
     for (const stroke of strokes) {
-        for (let pointIndex = 0; pointIndex + 2 < stroke.points.length; pointIndex += 3) {
-            const deltaX = pageX - stroke.points[pointIndex];
-            const deltaY = pageY - stroke.points[pointIndex + 1];
-            const distanceSquared = deltaX * deltaX + deltaY * deltaY;
-            const isHit = distanceSquared <= toleranceSquared && distanceSquared < nearestDistanceSquared;
-            if (isHit) {
-                nearestDistanceSquared = distanceSquared;
-                nearestStrokeId = stroke.id;
+        const pointCount = stroke.points.length / 3;
+        let strokeNearestSquared = Number.POSITIVE_INFINITY;
+        if (pointCount === 1) {
+            const deltaX = pageX - stroke.points[0];
+            const deltaY = pageY - stroke.points[1];
+            strokeNearestSquared = deltaX * deltaX + deltaY * deltaY;
+        }
+        else {
+            for (let pointIndex = 1; pointIndex < pointCount; pointIndex += 1) {
+                const distanceSquared = distanceSquaredToSegment(pageX, pageY, stroke.points[(pointIndex - 1) * 3], stroke.points[(pointIndex - 1) * 3 + 1], stroke.points[pointIndex * 3], stroke.points[pointIndex * 3 + 1]);
+                if (distanceSquared < strokeNearestSquared)
+                    strokeNearestSquared = distanceSquared;
             }
+        }
+        if (strokeNearestSquared <= toleranceSquared && strokeNearestSquared < nearestDistanceSquared) {
+            nearestDistanceSquared = strokeNearestSquared;
+            nearestStrokeId = stroke.id;
         }
     }
     return nearestStrokeId;

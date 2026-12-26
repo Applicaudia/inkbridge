@@ -123,5 +123,15 @@ export declare function InkView({ pageData, theme, testID, accessibilityLabel }:
  * switch).
  */
 export declare function InkCanvas(props: InkCanvasProps): React.JSX.Element;
+/**
+ * Theme the capture host's InkView renders with: the requested capture
+ * background overrides the themed page background so the rendered page (an
+ * opaque SVG page rect) carries it — the captureRef backgroundColor alone
+ * sits invisibly BEHIND that rect. Exported-for-tests: the host re-renders
+ * through a module-level notify -> setState chain that jest's act batching
+ * only flushes at scope exit, so the mid-capture paint is not observable in
+ * react-test-renderer; the derivation is pinned here instead.
+ */
+export declare function captureHostTheme(theme: InkVisionCaptureHostProps['theme'], requestedBackground: string | null | undefined): InkVisionCaptureHostProps['theme'];
 export declare function InkVisionCaptureHost({ theme }: InkVisionCaptureHostProps): React.JSX.Element;
 export declare const renderInkPageToPng: RenderInkPageToPng;

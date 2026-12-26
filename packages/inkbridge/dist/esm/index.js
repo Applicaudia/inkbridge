@@ -4,5 +4,5 @@
  * everything from '@applicaudia/inkbridge'. React-native consumers resolve
  * './native/index.js' through the react-native export condition.
  */
-export * from './core';
-export { InkCanvas, InkView, InkVisionCaptureHost, renderInkPageToPng, } from './web/ink';
+export * from './core/index.js';
+export { InkCanvas, InkView, InkVisionCaptureHost, renderInkPageToPng, } from './web/ink.js';

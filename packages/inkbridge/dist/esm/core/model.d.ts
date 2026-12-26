@@ -75,11 +75,14 @@ export interface ActiveStrokeShape {
  * The active tool decides the stroke shape BOTH capture arms draw and commit
  * (web + mobile share this SSOT so a future tool changes one place, not
  * three): the area eraser paints the page-background (eraser) color at
- * eraser width; the pen keeps the selected ink tone. 'eraser' (the
+ * eraser width (the `strokeSize` prop never changes the eraser brush); the
+ * pen keeps the selected ink tone and the configured width (`penSize`, the
+ * strokeSize prop, defaulting to DEFAULT_INK_STROKE_SIZE). 'eraser' (the
  * whole-stroke tap tool) never commits, so it must not reach this function —
- * callers resolve erase-taps before committing.
+ * callers resolve erase-taps before committing (see the seam's
+ * strokeShapeFor, which maps 'eraser' to pen drags before calling this).
  */
-export declare function activeStrokeShape(tool: InkCaptureTool, penColor: string, eraserColor: string): ActiveStrokeShape;
+export declare function activeStrokeShape(tool: InkCaptureTool, penColor: string, eraserColor: string, penSize?: number): ActiveStrokeShape;
 /**
  * Lib-owned stroke id generation: crypto.randomUUID where available with a
  * RFC-4122-v4 random fallback for environments without it. The library owns
@@ -151,6 +154,14 @@ export declare const INK_COORDINATE_BOUNDS_EPSILON = 1;
  * points.length < INK_POINT_STRIDE).
  */
 export declare const INK_POINT_STRIDE = 3;
+/**
+ * Stroke id length cap for the stored format. Ids come from generateStrokeId
+ * (36-char UUIDs) but the format is read-boundary: a hostile document must
+ * not be able to smuggle an unbounded string into error messages/details
+ * through the id field (the codec rejects longer ids with reason
+ * 'stroke_id' before any id reaches error text).
+ */
+export declare const INK_STROKE_ID_MAX_CHARS = 128;
 /**
  * '#RRGGBB' color token to SIGNED Int32 0xAARRGGBB for native view props.
  * The `| 0` keeps the value in Int32 range: the RN bridge narrows JS numbers

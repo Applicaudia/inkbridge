@@ -5,7 +5,7 @@
  * `@applicaudia/inkbridge/core`; no second types module. Platform-neutral: no
  * react or react-native imports, so both jest suites typecheck the contract.
  */
-import { DEFAULT_CAPTURE_TOOL, DEFAULT_INK_STROKE_SIZE, INK_DEFAULT_COLOR, INK_PAGE_BACKGROUND_DEFAULT, type InkCaptureTool, type InkPageData, type InkStroke } from './model';
+import { DEFAULT_CAPTURE_TOOL, DEFAULT_INK_STROKE_SIZE, INK_DEFAULT_COLOR, INK_PAGE_BACKGROUND_DEFAULT, type ActiveStrokeShape, type InkCaptureTool, type InkPageData, type InkStroke } from './model';
 /**
  * Injected page styling (the library never imports a design system). All
  * fields optional with neutral defaults; see DEFAULT_INK_THEME. Colors are
@@ -68,7 +68,14 @@ export type InkEinkMode = 'auto' | 'on' | 'off';
 export interface InkCanvasProps {
     /** Committed strokes to replay behind the live stroke. */
     pageData: InkPageData | null;
-    /** A completed stroke to persist (the screen appends it and saves). */
+    /**
+     * A completed stroke to persist (the screen appends it and saves).
+     * Commit-rejection contract: the canvas paints the stroke optimistically
+     * on its committed layer, so a host that REJECTS the commit (does not
+     * persist it) leaves a ghost stroke on screen until the next pageData
+     * round trip — a rejecting host must push a pageData update (its own
+     * state, unchanged or rolled back) to flush the optimistic paint.
+     */
     onStrokeCommit(stroke: InkStroke): void;
     /**
      * Whole-stroke eraser hit at page coordinates: remove the whole stroke
@@ -173,7 +180,7 @@ export declare const DEFAULT_RENDER_FORMAT = "image/png";
  * class, never branching on the reason; the reason exists so the failure is
  * typed and diagnostic, and tsc pins the members at the throw sites.
  */
-export type InkRenderErrorReason = 'capture_failed' | 'empty_page';
+export type InkRenderErrorReason = 'capture_failed' | 'empty_page' | 'invalid_max_height_px';
 /**
  * Typed seam error for the ink-to-PNG render (degradation contract). The
  * message is diagnostic detail, never user copy.
@@ -202,10 +209,23 @@ export interface InkVisionCaptureHostProps {
  * never upscale past the canonical page; aspect ratio preserved). SSOT for
  * both platform implementations and the mobile capture-host sizing, so a
  * rendered page can never exceed the caller's height budget on either
- * platform.
+ * platform. Non-positive or non-finite ceilings are a caller bug, not a
+ * clamping case (they would silently render a 1x1 PNG): rejected with the
+ * typed InkRenderError reason 'invalid_max_height_px'.
  */
 export declare function inkPageRenderSize(maxHeightPx: number): {
     widthPx: number;
     heightPx: number;
 };
+/**
+ * Stroke-shape SSOT for BOTH capture arms (web + native): the active tool +
+ * pen color + configured pen width + themed eraser color resolve to the
+ * stroke shape a capture arm previews and commits. The whole-stroke eraser
+ * previews and commits PEN ink for drags (its tap case resolves to an
+ * eraseTap before any shape is needed), so it maps to 'pen' here; the
+ * stored-shape function (activeStrokeShape) rejects 'eraser' by contract.
+ * The pen width follows the `strokeSize` prop; the area eraser keeps its
+ * fixed brush width regardless of it.
+ */
+export declare function strokeShapeFor(props: Pick<InkCanvasProps, 'tool' | 'color' | 'strokeSize'>, eraserColor: string): ActiveStrokeShape;
 export { INK_PAGE_BACKGROUND_DEFAULT as DEFAULT_PAGE_BACKGROUND, DEFAULT_CAPTURE_TOOL, DEFAULT_INK_STROKE_SIZE, INK_DEFAULT_COLOR };

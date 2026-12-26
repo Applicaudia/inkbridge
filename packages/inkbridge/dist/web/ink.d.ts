@@ -23,6 +23,12 @@
  */
 import type { InkCanvasProps, InkViewProps, InkVisionCaptureHostProps } from '../core/seam';
 import { type RenderInkPageToPng } from '../core/seam';
+/**
+ * Letterbox margin around the canonical page inside the capture box (CSS
+ * px). Exported for the interaction tests (tests import shared constants,
+ * native-arm parity).
+ */
+export declare const PAGE_MARGIN_PX = 16;
 export declare function InkView({ pageData, theme, testID, accessibilityLabel }: InkViewProps): import("react/jsx-runtime").JSX.Element;
 export declare function InkCanvas(props: InkCanvasProps): import("react/jsx-runtime").JSX.Element;
 export declare const renderInkPageToPng: RenderInkPageToPng;

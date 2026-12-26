@@ -58,17 +58,26 @@ function decodeInkPage(raw) {
         throw new InkPageValidationError('shape');
     }
     // Data saved by an earlier experimental decoder has no ordering metadata.
-    // Refuse to save it rather than silently reorder unknown strokes.
+    // Refuse to save it rather than silently reorder unknown strokes. Own
+    // reason so hosts can distinguish the ordering-metadata rejection from a
+    // bad tool value.
     if (parsed.unknownStrokes !== undefined && (!Array.isArray(parsed.unknownStrokes) || parsed.unknownStrokes.length > 0)) {
-        throw new InkPageValidationError('tool');
+        throw new InkPageValidationError('unknown_strokes');
     }
     return { strokes: parsed.strokes.map((stroke, index) => parseStroke(stroke, index)) };
 }
 function parseStroke(raw, index) {
     if (!isRecord(raw))
         throw new InkPageValidationError('shape', `stroke ${index}`);
-    if (typeof raw.id !== 'string' || raw.id === '')
+    // Id validation runs FIRST and reports only the stroke index: the id is
+    // attacker-controlled input, so an oversized/hostile id must never reach
+    // any error message or detail unbounded (INK_STROKE_ID_MAX_CHARS caps
+    // what later reasons may quote).
+    if (typeof raw.id !== 'string'
+        || raw.id === ''
+        || raw.id.length > model_1.INK_STROKE_ID_MAX_CHARS) {
         throw new InkPageValidationError('stroke_id', `stroke ${index}`);
+    }
     if (!isInkTool(raw.tool))
         throw new InkPageValidationError('tool', `stroke ${raw.id}`);
     if (typeof raw.color !== 'string' || raw.color === '')

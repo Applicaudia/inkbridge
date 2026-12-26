@@ -41,6 +41,7 @@ exports.strokeSampleIntervalMs = strokeSampleIntervalMs;
 exports.pageRectScaleForHost = pageRectScaleForHost;
 exports.InkView = InkView;
 exports.InkCanvas = InkCanvas;
+exports.captureHostTheme = captureHostTheme;
 exports.InkVisionCaptureHost = InkVisionCaptureHost;
 const jsx_runtime_1 = require("react/jsx-runtime");
 /**
@@ -74,6 +75,7 @@ const react_native_svg_1 = __importStar(require("react-native-svg"));
 const react_native_gesture_handler_1 = require("react-native-gesture-handler");
 const model_1 = require("../core/model");
 const strokeGeometry_1 = require("../core/strokeGeometry");
+const contracts_1 = require("../core/contracts");
 const palmRejection_1 = require("../core/palmRejection");
 const seam_1 = require("../core/seam");
 const react_native_view_shot_1 = require("react-native-view-shot");
@@ -416,16 +418,6 @@ function useInkCaptureSession(props, resolvedTheme) {
 const ARM_TESTID_GLFBR_SUFFIX = '-glfbr';
 const ARM_TESTID_RNGH_SUFFIX = '-rngh';
 /**
- * Stroke shape SSOT: the active tool + pen color + themed eraser color. The
- * whole-stroke eraser previews and commits PEN ink for drags (its tap case
- * resolves to an eraseTap before any shape is needed), so it maps to 'pen'
- * here; the stored-shape function rejects 'eraser' by contract.
- */
-function strokeShapeFor(props, eraserColor) {
-    const tool = props.tool ?? model_1.DEFAULT_CAPTURE_TOOL;
-    return (0, model_1.activeStrokeShape)(tool === 'eraser' ? 'pen' : tool, props.color ?? model_1.INK_DEFAULT_COLOR, eraserColor);
-}
-/**
  * RNGH + SVG capture arm (iOS always; Android below API 29 / after a GLFBR
  * init failure). Behavior: the end-of-gesture decision runs through the
  * shared resolveStrokeGestureEnd and the palm policy/pen-seen state lives in
@@ -508,7 +500,7 @@ function RngSvgInkCanvas(props) {
             };
             setLiveStroke({
                 id: '',
-                ...strokeShapeFor(propsRef.current, themeRef.current.pageBackground),
+                ...(0, seam_1.strokeShapeFor)(propsRef.current, themeRef.current.pageBackground),
                 points: gestureRef.current.points,
             });
         })
@@ -543,7 +535,7 @@ function RngSvgInkCanvas(props) {
             gesture.lastSampleY = page.y;
             setLiveStroke({
                 id: '',
-                ...strokeShapeFor(propsRef.current, themeRef.current.pageBackground),
+                ...(0, seam_1.strokeShapeFor)(propsRef.current, themeRef.current.pageBackground),
                 points: gesture.points.slice(),
             });
         })
@@ -556,7 +548,7 @@ function RngSvgInkCanvas(props) {
                 return;
             const { onDeleteStrokeAt, onStrokeCommit, tool } = propsRef.current;
             const endPage = toPagePoint(event.x, event.y, transformCurrent);
-            const commitShape = strokeShapeFor(propsRef.current, themeRef.current.pageBackground);
+            const commitShape = (0, seam_1.strokeShapeFor)(propsRef.current, themeRef.current.pageBackground);
             const resolution = resolveStrokeGestureEnd({
                 pointerAccepted: !gesture.rejected,
                 canceled: success !== true,
@@ -678,10 +670,13 @@ function GlfbrInkCanvas(props) {
     (0, react_1.useEffect)(() => {
         setClearToken((token) => token + 1);
     }, [committedStrokes]);
+    // Narrowed to the callback actually consumed: keyed on the whole props
+    // object this handler was recreated every render.
+    const onInitFailure = props.onInitFailure;
     const handleInitResult = (0, react_1.useCallback)((event) => {
         if (!event.nativeEvent.ok)
-            props.onInitFailure();
-    }, [props]);
+            onInitFailure();
+    }, [onInitFailure]);
     const handleStrokeEnd = (0, react_1.useCallback)((event) => {
         const { points, toolType, canceled } = event.nativeEvent;
         const transformCurrent = transformRef.current;
@@ -709,7 +704,7 @@ function GlfbrInkCanvas(props) {
         const gestureMovedDp = Math.hypot(lastViewDp.x - firstViewDp.x, lastViewDp.y - firstViewDp.y);
         const endPage = toPagePoint(lastViewDp.x, lastViewDp.y, transformCurrent);
         const { onDeleteStrokeAt, onStrokeCommit, tool } = propsRef.current;
-        const commitShape = strokeShapeFor(propsRef.current, themeRef.current.pageBackground);
+        const commitShape = (0, seam_1.strokeShapeFor)(propsRef.current, themeRef.current.pageBackground);
         const resolution = resolveStrokeGestureEnd({
             pointerAccepted,
             canceled,
@@ -741,7 +736,7 @@ function GlfbrInkCanvas(props) {
     // scale or every stroke visibly re-widths at commit. The active tool
     // decides size/color (the area eraser's wide square brush rides the native
     // quad path - glLineWidth clamps far below eraser widths).
-    const liveShape = strokeShapeFor(props, resolvedTheme.pageBackground);
+    const liveShape = (0, seam_1.strokeShapeFor)(props, resolvedTheme.pageBackground);
     const strokeWidthDp = transformRef.current !== null ? liveShape.size * transformRef.current.scale : liveShape.size;
     const committedPaths = (0, react_1.useMemo)(() => (committedStrokes ?? []).map((stroke) => (0, jsx_runtime_1.jsx)(CommittedStrokePath, { stroke: stroke }, stroke.id)), [committedStrokes]);
     const GlfbrView = getGlfbrComponent();
@@ -750,7 +745,7 @@ function GlfbrInkCanvas(props) {
         // (never reached in practice); no setState during render.
         return null;
     }
-    return ((0, jsx_runtime_1.jsx)(react_native_1.View, { style: hostStyle(resolvedTheme), onLayout: handleHostLayout, testID: testID, accessible: true, accessibilityRole: "image", accessibilityLabel: accessibilityLabel, children: (0, jsx_runtime_1.jsx)(react_native_1.View, { style: pageRectStyle !== null ? paperFrameStyle(resolvedTheme, einkEffective) : undefined, children: (0, jsx_runtime_1.jsxs)(react_native_1.View, { style: pageRectStyle, onLayout: handlePageRectLayout, testID: testID !== undefined ? `${testID}${ARM_TESTID_GLFBR_SUFFIX}` : undefined, children: [(0, jsx_runtime_1.jsx)(react_native_svg_1.default, { viewBox: `0 0 ${model_1.INK_PAGE_WIDTH} ${model_1.INK_PAGE_HEIGHT}`, preserveAspectRatio: "xMidYMid meet", width: '100%', height: '100%', children: committedPaths }), (0, jsx_runtime_1.jsx)(react_native_1.View, { style: overlayStyle, children: (0, jsx_runtime_1.jsx)(react_native_gesture_handler_1.NativeViewGestureHandler, { children: (0, jsx_runtime_1.jsx)(GlfbrView, { style: surfaceStyle, colorInt: (0, model_1.hexToPackedArgbInt)(liveShape.color), strokeWidthDp: strokeWidthDp, clearToken: clearToken, onStrokeEnd: handleStrokeEnd, onInitResult: handleInitResult }) }) })] }) }) }));
+    return ((0, jsx_runtime_1.jsx)(react_native_1.View, { style: hostStyle(resolvedTheme), onLayout: handleHostLayout, testID: testID, accessible: true, accessibilityRole: "image", accessibilityLabel: accessibilityLabel, children: (0, jsx_runtime_1.jsx)(react_native_1.View, { style: pageRectStyle !== null ? paperFrameStyle(resolvedTheme, einkEffective) : undefined, children: (0, jsx_runtime_1.jsxs)(react_native_1.View, { style: pageRectStyle, onLayout: handlePageRectLayout, testID: testID !== undefined ? `${testID}${ARM_TESTID_GLFBR_SUFFIX}` : undefined, children: [(0, jsx_runtime_1.jsx)(react_native_svg_1.default, { viewBox: `0 0 ${model_1.INK_PAGE_WIDTH} ${model_1.INK_PAGE_HEIGHT}`, preserveAspectRatio: "xMidYMid meet", width: '100%', height: '100%', children: committedPaths }), (0, jsx_runtime_1.jsx)(react_native_1.View, { style: overlayStyle, pointerEvents: props.disabled === true ? 'none' : 'auto', children: (0, jsx_runtime_1.jsx)(react_native_gesture_handler_1.NativeViewGestureHandler, { children: (0, jsx_runtime_1.jsx)(GlfbrView, { style: surfaceStyle, colorInt: (0, model_1.hexToPackedArgbInt)(liveShape.color), strokeWidthDp: strokeWidthDp, clearToken: clearToken, onStrokeEnd: handleStrokeEnd, onInitResult: handleInitResult }) }) })] }) }) }));
 }
 /**
  * Capture-canvas seam. Arm selection: `captureArm` forces an arm ('rngh'
@@ -852,11 +847,12 @@ const surfaceStyle = {
  * container (position absolute beyond the viewport, collapsable={false} so
  * the native view exists; full opacity because an opacity-0 layer snapshots
  * fully transparent). The client wiring mounts the host once;
- * renderInkPageToPng hands the strokes to it through a module-level pending
- * slot, waits one settle interval for RN to commit and paint the page, then
- * captureRef to raw PNG base64. Pages are request-transient (never
- * persisted). Degradation contract: InkRenderError only; the caller skips
- * the page with a visible notice and never hard-fails.
+ * renderInkPageToPng hands the strokes and the requested page background to
+ * it through a module-level pending slot, waits one settle interval for RN
+ * to commit and paint the page, then captureRef to raw PNG base64. Pages
+ * are request-transient (never persisted). Degradation contract:
+ * InkRenderError only; the caller skips the page with a visible notice and
+ * never hard-fails.
  */
 const CAPTURE_RESULT_BASE64 = 'base64';
 /**
@@ -884,10 +880,28 @@ const captureHostView = { current: null };
  * Strokes the host should render, tagged with the requesting capture's
  * token: module-level slot, memory-only, transient. The token lets a
  * capture verify after the settle await that the host still holds ITS page.
+ * `background` carries the capture's requested page background: InkView
+ * paints an opaque themed page rect, so the captureRef backgroundColor
+ * alone would sit invisibly BEHIND it — the rendered page itself must
+ * carry the requested background (web parity).
  */
 let pendingCaptureStrokes = null;
 /** Host notification callback; null while no host is mounted. */
 let notifyCaptureHost = null;
+/**
+ * Theme the capture host's InkView renders with: the requested capture
+ * background overrides the themed page background so the rendered page (an
+ * opaque SVG page rect) carries it — the captureRef backgroundColor alone
+ * sits invisibly BEHIND that rect. Exported-for-tests: the host re-renders
+ * through a module-level notify -> setState chain that jest's act batching
+ * only flushes at scope exit, so the mid-capture paint is not observable in
+ * react-test-renderer; the derivation is pinned here instead.
+ */
+function captureHostTheme(theme, requestedBackground) {
+    if (requestedBackground === null || requestedBackground === undefined)
+        return theme;
+    return { ...theme, pageBackground: requestedBackground };
+}
 /**
  * Serialization chain for capture requests: captures share ONE module-level
  * host view and ONE pending slot, so overlapping callers would otherwise
@@ -910,9 +924,20 @@ function InkVisionCaptureHost({ theme }) {
     const themeKey = JSON.stringify(theme ?? null);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- memoized on the serialized theme config
     const resolvedTheme = (0, react_1.useMemo)(() => (0, seam_1.resolveInkTheme)(theme), [themeKey]);
-    const [strokes, setStrokes] = (0, react_1.useState)(null);
+    const [capturePage, setCapturePage] = (0, react_1.useState)({
+        strokes: null,
+        background: null,
+    });
     (0, react_1.useEffect)(() => {
-        notifyCaptureHost = () => setStrokes(pendingCaptureStrokes?.strokes ?? null);
+        // Singleton capture slot: a second host mounting would silently steal
+        // the slot (and its in-flight captures) from the first host. Soft
+        // contract: notify, don't throw (the render still works — only capture
+        // routing is affected).
+        (0, contracts_1.softCheck)(notifyCaptureHost === null, 'InkVisionCaptureHost mounted while another host already owns the singleton capture slot; the previous host loses capture routing');
+        notifyCaptureHost = () => setCapturePage({
+            strokes: pendingCaptureStrokes?.strokes ?? null,
+            background: pendingCaptureStrokes?.background ?? null,
+        });
         return () => {
             notifyCaptureHost = null;
             captureHostView.current = null;
@@ -929,7 +954,7 @@ function InkVisionCaptureHost({ theme }) {
             height: heightPx,
             overflow: 'hidden',
             backgroundColor: resolvedTheme.pageBackground,
-        }, children: (0, jsx_runtime_1.jsx)(InkView, { pageData: strokes === null ? null : { strokes }, theme: theme }) }));
+        }, children: (0, jsx_runtime_1.jsx)(InkView, { pageData: capturePage.strokes === null ? null : { strokes: capturePage.strokes }, theme: captureHostTheme(theme, capturePage.background) }) }));
 }
 /** One capture attempt against the serialized host (see renderInkPageToPng). */
 async function captureThroughHost(strokes, options) {
@@ -944,7 +969,7 @@ async function captureThroughHost(strokes, options) {
     const token = (0, model_1.generateStrokeId)();
     try {
         for (let attempt = 0; attempt < CAPTURE_MAX_ATTEMPTS; attempt += 1) {
-            pendingCaptureStrokes = { token, strokes };
+            pendingCaptureStrokes = { token, strokes, background: options?.background ?? null };
             notifyCaptureHost();
             await waitCaptureSettle();
             // Slot race guard: if the slot no longer holds this request's strokes,

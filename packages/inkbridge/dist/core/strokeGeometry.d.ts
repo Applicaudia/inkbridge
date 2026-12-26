@@ -40,6 +40,9 @@ export declare function strokeToOutlineD(stroke: InkStroke): string;
  * Nearest committed stroke within the shared eraser tolerance
  * (ERASER_HIT_TOLERANCE_PAGE_UNITS, model.ts SSOT also consumed by the
  * canvas tap gating): whole-stroke eraser hit test shared by the web canvas
- * and any application-side nearest-stroke removal.
+ * and any application-side nearest-stroke removal. Geometry is measured
+ * against the stroke's SEGMENTS (clamped point-to-segment distance), so a
+ * tap on the midpoint of a sparse straight stroke hits; single-point dot
+ * strokes keep the plain point distance.
  */
 export declare function findStrokeIdAtPoint(pageX: number, pageY: number, strokes: InkStroke[]): string | null;

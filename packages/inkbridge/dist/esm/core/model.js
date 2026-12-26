@@ -6,7 +6,7 @@
  * resolution-independent document against a fixed canonical A4-ratio logical
  * page; replay scales the page to any device.
  */
-import { requires } from './contracts';
+import { requires } from './contracts.js';
 /**
  * Canonical logical page width. Fixed A4 ratio (1240 x 1754); every device
  * scales this frame, so coordinates never carry device resolution.
@@ -65,16 +65,19 @@ export const INK_AREA_ERASER_SIZE = 40;
  * The active tool decides the stroke shape BOTH capture arms draw and commit
  * (web + mobile share this SSOT so a future tool changes one place, not
  * three): the area eraser paints the page-background (eraser) color at
- * eraser width; the pen keeps the selected ink tone. 'eraser' (the
+ * eraser width (the `strokeSize` prop never changes the eraser brush); the
+ * pen keeps the selected ink tone and the configured width (`penSize`, the
+ * strokeSize prop, defaulting to DEFAULT_INK_STROKE_SIZE). 'eraser' (the
  * whole-stroke tap tool) never commits, so it must not reach this function —
- * callers resolve erase-taps before committing.
+ * callers resolve erase-taps before committing (see the seam's
+ * strokeShapeFor, which maps 'eraser' to pen drags before calling this).
  */
-export function activeStrokeShape(tool, penColor, eraserColor) {
+export function activeStrokeShape(tool, penColor, eraserColor, penSize = DEFAULT_INK_STROKE_SIZE) {
     requires(tool !== 'eraser', 'the whole-stroke eraser never commits a stroke');
     if (tool === 'areaEraser') {
         return { tool: AREA_ERASER_TOOL, color: eraserColor, size: INK_AREA_ERASER_SIZE };
     }
-    return { tool: PEN_TOOL, color: penColor, size: DEFAULT_INK_STROKE_SIZE };
+    return { tool: PEN_TOOL, color: penColor, size: penSize };
 }
 /**
  * Lib-owned stroke id generation: crypto.randomUUID where available with a
@@ -152,6 +155,14 @@ export const INK_COORDINATE_BOUNDS_EPSILON = 1;
  * points.length < INK_POINT_STRIDE).
  */
 export const INK_POINT_STRIDE = 3;
+/**
+ * Stroke id length cap for the stored format. Ids come from generateStrokeId
+ * (36-char UUIDs) but the format is read-boundary: a hostile document must
+ * not be able to smuggle an unbounded string into error messages/details
+ * through the id field (the codec rejects longer ids with reason
+ * 'stroke_id' before any id reaches error text).
+ */
+export const INK_STROKE_ID_MAX_CHARS = 128;
 /**
  * Opaque black fallback when a color token is not '#RRGGBB' (see
  * hexToPackedArgbInt).
