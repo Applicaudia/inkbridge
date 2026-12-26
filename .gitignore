@@ -11,3 +11,6 @@ build/
 local.properties
 *.log
 .DS_Store
+
+# Example build output (vite dist) — never commit build artifacts.
+examples/*/dist/

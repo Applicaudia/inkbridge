@@ -7,13 +7,14 @@ on:
 
 jobs:
   lib:
-    name: lib (lint + tsc strict + jest)
+    name: lib (lint + tsc strict + jest + node smoke)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # No version pin: the action reads packageManager (pnpm@10.34.10).
+      # Pinning a second version here made the action refuse to run
+      # ("Multiple versions of pnpm specified").
       - uses: pnpm/action-setup@v4
-        with:
-          version: 10
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -25,24 +26,40 @@ jobs:
         run: pnpm --filter @applicaudia/inkbridge typecheck
       - name: build dist
         run: pnpm --filter @applicaudia/inkbridge build
+      # --ci is a jest flag and must reach the script directly: the former
+      # `test -- --ci` forwarded it as a positional test-name pattern and
+      # the job failed with "No tests found".
       - name: test
-        run: pnpm --filter @applicaudia/inkbridge test -- --ci
+        run: pnpm --filter @applicaudia/inkbridge test --ci
+      - name: node entry smoke (ESM import + CJS require)
+        run: pnpm --filter @applicaudia/inkbridge smoke:node
+      # Committed dist is an install contract until M3: a stale or missing
+      # dist (not byte-identical to a fresh build) fails CI.
+      - name: dist freshness (committed dist must match a fresh build)
+        run: |
+          if [ -n "$(git status --porcelain packages/inkbridge/dist)" ]; then
+            echo "committed dist is stale or incomplete:"
+            git status --porcelain packages/inkbridge/dist
+            exit 1
+          fi
 
   examples:
-    name: examples (typecheck + web demo build)
+    name: examples (lint + typecheck + web demo build)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
-        with:
-          version: 10
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: expo example lint
+        run: pnpm --filter inkbridge-example-expo lint
       - name: expo example typecheck
         run: pnpm --filter inkbridge-example-expo typecheck
+      - name: web demo lint
+        run: pnpm --filter inkbridge-web-demo lint
       - name: web demo typecheck
         run: pnpm --filter inkbridge-web-demo typecheck
       - name: web demo build
@@ -54,8 +71,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
-        with:
-          version: 10
       - uses: actions/setup-node@v4
         with:
           node-version: 22
