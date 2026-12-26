@@ -1,5 +1,6 @@
 {
   "name": "@applicaudia/inkbridge",
+  "packageManager": "pnpm@10.34.10",
   "version": "0.1.0",
   "description": "Cross-platform ink capture and replay: pressure-sensitive pen strokes, palm rejection, an Android front-buffered wet-ink layer, and a strict JSON codec.",
   "license": "MIT",
